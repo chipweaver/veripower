@@ -19,7 +19,7 @@ works without this repository's AGENTS.md or the author's session context.
 
 ## Runtime boundaries
 
-- `framework/scripts/kernel.py` owns the module's append-only `events.jsonl`, dispatch and
+- `framework/scripts/kernel.py` owns the workspace's append-only `events.jsonl`, dispatch and
   outcome collection, and records decisions and signoff. Kernel commands, including queries,
   remove owner-write permission from `intent/` to protect source materials from incidental writes.
 - `framework/scripts/rules.py` declares stage inputs, directory roots and execution placement.
@@ -34,7 +34,7 @@ The record applies to the accepted evidence; readiness alone does not record acc
 ## Stage boundaries
 
 Stages own their workdir artifacts and close through their own CLI; the kernel publishes
-the outputs declared in each run's `result.json`. The module's `intent/` tree contains the
+the outputs declared in each run's `result.json`. The workspace's `intent/` tree contains the
 original requirements and referenced authorities used to resolve discrepancies in derived documents.
 
 Specification owns requirements, design choices and interface/clock boundaries. RTL design owns

@@ -24,14 +24,11 @@ def workdir(tmp_path):
     syn.mkdir(parents=True)
     for ext in ("v", "sdc", "sdf"):
         (syn / f"device_syn.{ext}").write_text("input")
-    plan = tmp_path / "plan"
-    plan.mkdir()
-    (plan / "verification-plan.md").write_text("Clock-off and active measurements.")
-    (plan / "power-scenarios.json").write_text('[{"id":"idle"},{"id":"busy"}]')
     wd = tmp_path / "power run"
     wd.mkdir()
+    (wd / "power-scenarios.json").write_text('[{"id":"idle"},{"id":"busy"}]')
     (wd / "dispatch.json").write_text(
-        json.dumps({"inputs": {"netlist": str(syn.parent), "plan": str(plan)}})
+        json.dumps({"inputs": {"netlist": str(syn.parent)}})
     )
     return wd
 
@@ -56,18 +53,17 @@ def test_bootstrap_without_functional_tb_and_preserves_authored_work(workdir):
         [{"id": "a", "sequence_ref": "s"}],
     ],
 )
-def test_invalid_plan_does_not_deploy(workdir, rows):
-    inputs = json.loads((workdir / "dispatch.json").read_text())["inputs"]
-    (Path(inputs["plan"]) / "power-scenarios.json").write_text(json.dumps(rows))
-    assert invoke(workdir, "bootstrap").returncode != 0
-    assert not (workdir / "env.sh").exists()
+def test_invalid_scenarios_do_not_execute(workdir, rows):
+    (workdir / "power-scenarios.json").write_text(json.dumps(rows))
+    assert invoke(workdir, "compile").returncode != 0
+    assert not (workdir / "gls-compile-log.txt").exists()
 
 
-def test_missing_plan_meaning_does_not_deploy(workdir):
-    inputs = json.loads((workdir / "dispatch.json").read_text())["inputs"]
-    (Path(inputs["plan"]) / "verification-plan.md").unlink()
-    assert invoke(workdir, "bootstrap").returncode != 0
-    assert not (workdir / "env.sh").exists()
+def test_bootstrap_does_not_invent_measurements(workdir):
+    (workdir / "power-scenarios.json").unlink()
+    assert invoke(workdir, "bootstrap").returncode == 0
+    assert not (workdir / "power-scenarios.json").exists()
+    assert not (workdir / "analysis.md").exists()
 
 
 def test_each_scenario_runs_fresh_and_zero_exit_cannot_inherit_pass(workdir):
@@ -152,10 +148,14 @@ def test_interrupted_calculation_does_not_publish_partial_report(workdir, monkey
     assert (workdir / ".pending/idle/power_flat.rpt").exists()
 
 
-def test_invalid_dispatch_cannot_leave_old_success(workdir):
+@pytest.mark.parametrize(
+    "verb,artifact",
+    [("bootstrap", "dispatch.json"), ("compile", "power-scenarios.json")],
+)
+def test_invalid_consumed_input_cannot_leave_old_success(workdir, verb, artifact):
     (workdir / "result.json").write_text('{"status":"pass"}')
-    (workdir / "dispatch.json").write_text("{broken")
-    assert invoke(workdir, "compile").returncode == 2
+    (workdir / artifact).write_text("{broken")
+    assert invoke(workdir, verb).returncode == 2
     assert not (workdir / "result.json").exists()
 
 

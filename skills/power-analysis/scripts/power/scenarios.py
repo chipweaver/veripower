@@ -1,19 +1,19 @@
-"""Read the plan's scenario identifiers; execution is authored by power-analysis."""
+"""Read the power stage's own experiment identifiers."""
 
 import json
 import re
 from pathlib import Path
 
 
-def load(plan):
-    rows = json.loads((Path(plan) / "power-scenarios.json").read_text())
+def load(workdir):
+    rows = json.loads((Path(workdir) / "power-scenarios.json").read_text())
     if not isinstance(rows, list) or not rows:
         raise ValueError("power-scenarios.json must be a nonempty list")
     ids = []
     for row in rows:
         if not isinstance(row, dict) or set(row) != {"id"}:
             raise ValueError(
-                "power scenarios contain only an id; describe them in verification-plan.md"
+                "power scenarios contain only an id; describe them in analysis.md"
             )
         sid = row["id"]
         if not isinstance(sid, str) or not re.fullmatch(

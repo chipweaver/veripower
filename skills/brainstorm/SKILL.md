@@ -5,7 +5,7 @@ description: Use when brainstorming a new module's requirements and architecture
 
 # Pre-Pipeline Requirements Brainstorm
 
-Interview the engineer and write `{module}/intent/brainstorm.md`, one way to produce the intent
+Interview the engineer and write `{workspace}/intent/brainstorm.md`, one way to produce the intent
 document the pipeline starts from. Run **in your own session, before the pipeline** — this
 conversation never enters the pipeline's context, and you write no `result.json`.
 
@@ -16,13 +16,13 @@ which parts this round did not touch.
 
 ## Where the output goes
 
-`{module}` is any path the engineer wants — the same one the pipeline is later given as
-`--module`. If they named only a module, ask; do not invent a parent, or you send them looking
+`{workspace}` is the engineering directory chosen by the engineer, also used in the pipeline's
+unified declaration and `--workspace` commands. If they named only a module, ask; do not invent a parent, or you send them looking
 for a tree they did not ask for.
 
-Create `{module}/intent/` and put the document in it, along with anything the engineer delivers
+Create `{workspace}/intent/` and put the document in it, along with anything the engineer delivers
 that it names as authoritative — a reference model, a register map, a standard. That directory
-is the whole of what the pipeline treats as intent: a file left at the module root is handed to
+is the whole of what the pipeline treats as intent: a file left at the workspace root is handed to
 no stage and recorded by no proof.
 
 ## The dialogue

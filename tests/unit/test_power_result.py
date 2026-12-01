@@ -168,10 +168,8 @@ def make_workdir(tmp_path, scenarios, sizes, flats, statuses=None):
         if flats.get(sid) is not None:
             (rdir / "power_flat.rpt").write_text(flats[sid])
         (rdir / "switching_activity.rpt").write_text(SA_RPT)
-    plan = tmp_path / "plan"  # the simulation-plan workdir, as injected
-    plan.mkdir(exist_ok=True)
-    (plan / "power-scenarios.json").write_text(json.dumps(scenarios))
-    return wd, plan
+    (wd / "power-scenarios.json").write_text(json.dumps(scenarios))
+    return wd
 
 
 def bound(rid, op, value, scenario=None, judge="power-analysis"):
@@ -204,7 +202,7 @@ SCEN = [
 
 
 def test_run_pass_within_targets(tmp_path):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN,
         sizes={"S1": 2000, "S2": 4000},
@@ -213,7 +211,7 @@ def test_run_pass_within_targets(tmp_path):
             "S2": flat_rpt(1.10, 0.45, 0.55, 0.10),
         },
     )
-    rc, data = p.run(plan, wd, [bound("R-P", "<=", 1.2)])
+    rc, data = p.run(wd, [bound("R-P", "<=", 1.2)])
     assert rc == 0
     # no scenario named: the bound holds for every scenario, and actual is the worst of them
     assert data["requirements"] == [
@@ -240,7 +238,7 @@ def test_run_pass_within_targets(tmp_path):
 
 
 def test_run_ppa_miss_is_exit0_fail(tmp_path):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN,
         sizes={"S1": 2000, "S2": 4000},
@@ -249,7 +247,7 @@ def test_run_ppa_miss_is_exit0_fail(tmp_path):
             "S2": flat_rpt(1.85, 0.62, 0.95, 0.28),
         },
     )
-    rc, data = p.run(plan, wd, [bound("R-P", "<=", 1.2, scenario="S2")])
+    rc, data = p.run(wd, [bound("R-P", "<=", 1.2, scenario="S2")])
     assert rc == 0  # a miss is a verdict, not a tooling failure
     assert data["requirements"] == [
         {
@@ -262,37 +260,37 @@ def test_run_ppa_miss_is_exit0_fail(tmp_path):
 
 
 def test_run_a_bound_naming_an_unmeasured_scenario_cannot_be_judged(tmp_path):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(0.42, 0.05, 0.02, 0.35)},
     )
     with pytest.raises(ValueError, match="S9"):
-        p.run(plan, wd, [bound("R-P", "<=", 1.2, scenario="S9")])
+        p.run(wd, [bound("R-P", "<=", 1.2, scenario="S9")])
 
 
 def test_run_no_targeted_rows_judges_nothing_but_still_measures(tmp_path):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(0.42, 0.05, 0.02, 0.35)},
     )
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc == 0
     assert data["requirements"] == []
     assert data["measurements"][0]["value"] == pytest.approx(0.42)
 
 
 def test_run_saif_empty_nulls_value_and_excludes(tmp_path, capsys):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 0},  # no saif file
         flats={"S1": flat_rpt(0.42, 0.05, 0.02, 0.35)},
     )  # flat parses fine
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc != 0
     assert "FAIL=saif_empty:S1" in capsys.readouterr().err
     assert data["failures"][0]["category"] == "saif_dump"
@@ -308,7 +306,7 @@ def test_run_experiment_failure_nulls_the_power_number(tmp_path, capsys):
     """The gate-level run is the only functional evidence this stage produces, and it is also
     what the SAIF is a recording of: activity dumped from a run whose stimulus reported errors
     does not qualify a power number, however cleanly PT-PX parses."""
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN,
         sizes={"S1": 2000, "S2": 4000},
@@ -318,7 +316,7 @@ def test_run_experiment_failure_nulls_the_power_number(tmp_path, capsys):
         },
         statuses={"S1": "FAIL"},  # S2 passes
     )
-    rc, data = p.run(plan, wd, [bound("R-P", "<=", 1.2)])
+    rc, data = p.run(wd, [bound("R-P", "<=", 1.2)])
     assert rc != 0
     assert "FAIL=experiment:S1" in capsys.readouterr().err
     f0 = data["failures"][0]
@@ -333,14 +331,14 @@ def test_run_experiment_failure_nulls_the_power_number(tmp_path, capsys):
 def test_run_missing_gls_status_is_not_a_pass(tmp_path):
     """A run that hit $fatal or died never reached report_phase, so it leaves no verdict — and
     the simulator's exit code cannot fill that in. Absence fails the scenario."""
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(0.42, 0.05, 0.02, 0.35)},
         statuses={"S1": None},  # never written
     )
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc != 0
     assert data["failures"][0]["category"] == "experiment"
     assert "absent" in data["failures"][0]["error_summary"]
@@ -348,33 +346,33 @@ def test_run_missing_gls_status_is_not_a_pass(tmp_path):
 
 
 def test_run_report_missing_token(tmp_path, capsys):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path, SCEN[:1], sizes={"S1": 2000}, flats={"S1": None}
     )  # power_flat.rpt absent
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc != 0
     assert "FAIL=report_missing:S1" in capsys.readouterr().err
     assert data["measurements"][0]["value"] is None
 
 
 def test_run_unparseable_total_token(tmp_path, capsys):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path, SCEN[:1], sizes={"S1": 2000}, flats={"S1": "no power numbers here\n"}
     )
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc != 0
     assert "FAIL=unparseable:S1" in capsys.readouterr().err
     assert data["measurements"][0]["value"] is None
 
 
 def test_run_three_component_invariant_break(tmp_path, capsys):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(9.99, 0.05, 0.02, 0.35)},
     )  # total != sum
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc != 0
     assert "FAIL=invariant" in capsys.readouterr().err
 
@@ -382,18 +380,16 @@ def test_run_three_component_invariant_break(tmp_path, capsys):
 def test_run_returns_a_payload_on_both_exit_paths(tmp_path):
     # was "unlinks the stale sidecar". There is no file to go stale; what finalize needs is
     # that the payload comes back on the data-failure path too, since it folds either way.
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(0.42, 0.05, 0.02, 0.35)},
     )
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     assert rc == 0 and data["requirements"] == []
-    wd_bad, plan_bad = make_workdir(
-        tmp_path / "bad", SCEN[:1], sizes={"S1": 0}, flats={}
-    )
-    rc, data = p.run(plan_bad, wd_bad, "[]")
+    wd_bad = make_workdir(tmp_path / "bad", SCEN[:1], sizes={"S1": 0}, flats={})
+    rc, data = p.run(wd_bad, "[]")
     assert rc != 0 and data["failures"]  # the fold source exists on the failure path
 
 
@@ -421,9 +417,7 @@ def test_invariant_tolerates_4sigfig_rounding(tmp_path):
     )
     (rdir / "switching_activity.rpt").write_text(SA_RPT)
     (wd / "gls-compile-log.txt").write_text("VCS L-2016.06_Full64\n")
-    plan = tmp_path / "plan"
-    plan.mkdir()
-    (plan / "power-scenarios.json").write_text(
+    (wd / "power-scenarios.json").write_text(
         json.dumps(
             [
                 {
@@ -432,7 +426,7 @@ def test_invariant_tolerates_4sigfig_rounding(tmp_path):
             ]
         )
     )
-    rc, data = p.run(plan, wd, [])
+    rc, data = p.run(wd, [])
     # Before the fix: rc==1, failures[0].category=="ptpx_data" (invariant). After: clean pass.
     assert rc == 0, (
         f"4-sig-fig rounding must not trip the invariant; failures={data.get('failures')}"
@@ -445,13 +439,13 @@ def test_invariant_tolerates_4sigfig_rounding(tmp_path):
 
 
 def test_finalize_pass_lean_shape(tmp_path):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(0.42, 0.05, 0.02, 0.35)},
     )
-    assert p.finalize(wd, str(plan), [], []) == 0
+    assert p.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["stage"] == "power-analysis"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
@@ -467,13 +461,13 @@ def test_finalize_pass_lean_shape(tmp_path):
 def test_finalize_tooling_fail_on_invariant(tmp_path):
     # A report whose Total != sum(components) by >> 1% (the parser's invariant)
     # -> parser exit 1 -> finalize writes fail_reason + failures[].
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
         flats={"S1": flat_rpt(9.99, 0.05, 0.02, 0.35)},
     )  # deliberately off
-    assert p.finalize(wd, str(plan), [], []) == 0
+    assert p.finalize(wd, [], []) == 0
     ss = json.loads((wd / "result.json").read_text())["stage_specific"]
     assert ss["failures"] and ss["failures"][0]["category"] == "ptpx_data"
     assert isinstance(ss["fail_reason"], str) and ss["fail_reason"]
@@ -481,7 +475,7 @@ def test_finalize_tooling_fail_on_invariant(tmp_path):
 
 def test_finalize_missed_row(tmp_path):
     # a scenario over the engineer's bound -> status=fail + requirements
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN,
         sizes={"S1": 2000, "S2": 4000},
@@ -490,7 +484,7 @@ def test_finalize_missed_row(tmp_path):
             "S2": flat_rpt(1.85, 0.62, 0.95, 0.28),
         },
     )
-    assert p.finalize(wd, str(plan), [bound("R-P", "<=", 1.2, scenario="S2")], []) == 0
+    assert p.finalize(wd, [bound("R-P", "<=", 1.2, scenario="S2")], []) == 0
     ss = json.loads((wd / "result.json").read_text())["stage_specific"]
     assert ss["requirements"] == [
         {
@@ -521,7 +515,7 @@ def test_finalize_cli_happy_path(tmp_path):
     # + the ledger read), not just in-process finalize. A handler typo
     # would pass every other test (which call finalize directly) but fail here.
     # finalize reads the ledger via the injected dispatch.json "requirements" key.
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN[:1],
         sizes={"S1": 2000},
@@ -529,7 +523,7 @@ def test_finalize_cli_happy_path(tmp_path):
     )
     spec = write_specification(tmp_path, [])
     (wd / "dispatch.json").write_text(
-        json.dumps({"inputs": {"requirements": str(spec), "plan": str(plan)}})
+        json.dumps({"inputs": {"requirements": str(spec)}})
     )
     MAIN = REPO_ROOT / "skills/power-analysis/scripts/power/__main__.py"
     r = subprocess.run(
@@ -547,7 +541,7 @@ def test_finalize_cli_reads_the_ledger(tmp_path):
     # finalize reads the rows power-analysis judges straight from the specification
     # stage root's requirements.json, whose location comes from the injected dispatch.json.
     module_root = tmp_path / "asic" / "dut_top"
-    wd, plan = make_workdir(
+    wd = make_workdir(
         module_root / "Verification" / "power-analysis" / "runs",
         SCEN[:1],
         sizes={"S1": 2000},
@@ -574,7 +568,7 @@ def test_finalize_cli_reads_the_ledger(tmp_path):
         )
     )
     (wd / "dispatch.json").write_text(
-        json.dumps({"inputs": {"requirements": str(spec_dir), "plan": str(plan)}})
+        json.dumps({"inputs": {"requirements": str(spec_dir)}})
     )
     MAIN = REPO_ROOT / "skills/power-analysis/scripts/power/__main__.py"
     declared = json.dumps(
@@ -668,10 +662,10 @@ def test_rounded_report_components_produce_valid_measurements(tmp_path):
     report = (
         Path(__file__).parent / "fixtures/power-reports/rounded-power.rpt"
     ).read_text()
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path, [{"id": "workload"}], {"workload": 1}, {"workload": report}
     )
-    rc = p.finalize(wd, plan, [], [])
+    rc = p.finalize(wd, [], [])
     assert rc == 0
     env = json.loads((wd / "result.json").read_text())
     ss = env["stage_specific"]
@@ -709,10 +703,10 @@ def test_pass_result_is_schema_valid(tmp_path):
     report = (
         Path(__file__).parent / "fixtures/power-reports/rounded-power.rpt"
     ).read_text()
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path, [{"id": "workload"}], {"workload": 1}, {"workload": report}
     )
-    p.finalize(wd, plan, [], [])
+    p.finalize(wd, [], [])
     env = json.loads((wd / "result.json").read_text())
     env_schema = json.loads(
         (REPO_ROOT / "framework/references/schemas/envelope.schema.json").read_text()
@@ -741,7 +735,7 @@ def test_pass_result_is_schema_valid(tmp_path):
 def declared(tmp_path, **kw):
     wd = tmp_path / "wd"
     wd.mkdir()
-    rc = p.finalize(wd, tmp_path / "nonexistent-plan", [], [], **kw)
+    rc = p.finalize(wd, [], [], **kw)
     return rc, wd
 
 
@@ -790,7 +784,7 @@ def test_finalize_blocked_on_an_empty_declaration(tmp_path):
     # writes nothing, so the retry is not looking at a half-declared envelope.
     wd = tmp_path / "wd"
     wd.mkdir()
-    assert p.finalize(wd, tmp_path / "plan", [], [], None, "   ") == 2
+    assert p.finalize(wd, [], [], None, "   ") == 2
     assert not (wd / "result.json").exists()
 
 
@@ -804,7 +798,6 @@ def test_declared_fail_through_the_cli(tmp_path):
             {
                 "inputs": {
                     "requirements": str(write_specification(tmp_path, [])),
-                    "plan": str(tmp_path / "plan"),
                 }
             }
         )
@@ -820,14 +813,14 @@ def test_declared_fail_through_the_cli(tmp_path):
             "--fail-reason",
             "ptpx failed: phase=ptpx, read_saif annotated 0%",
             "--fix-owner",
-            "simulation-plan",
+            "power-analysis",
         ],
         capture_output=True,
         text=True,
     )
     assert r.returncode == 0, r.stderr
     ss = json.loads((wd / "result.json").read_text())["stage_specific"]
-    assert ss["fix_owner"] == "simulation-plan"
+    assert ss["fix_owner"] == "power-analysis"
     assert "annotated 0%" in ss["fail_reason"]
 
 
@@ -882,9 +875,7 @@ def test_no_deployed_script_emits_a_category_for_the_agent_to_transcribe():
 
 @pytest.mark.parametrize("fault", ["component", "mapping", "zero_mapping", "activity"])
 def test_incomplete_measurement_cannot_pass_without_a_budget(tmp_path, fault):
-    wd, plan = make_workdir(
-        tmp_path, SCEN[:1], {"S1": 1}, {"S1": flat_rpt(1, 0.4, 0.4, 0.2)}
-    )
+    wd = make_workdir(tmp_path, SCEN[:1], {"S1": 1}, {"S1": flat_rpt(1, 0.4, 0.4, 0.2)})
     if fault == "component":
         (wd / "reports_ptpx/S1/power_flat.rpt").write_text("Total Power = 1 mW\n")
     elif fault == "mapping":
@@ -893,38 +884,32 @@ def test_incomplete_measurement_cannot_pass_without_a_budget(tmp_path, fault):
         (wd / "reports_ptpx/S1/switching_activity.rpt").write_text("Nets 0(0.00%)\n")
     else:
         (wd / "saif/S1.saif").write_text("nonempty but no activity")
-    assert p.finalize(wd, plan, [], []) == 0
+    assert p.finalize(wd, [], []) == 0
     assert json.loads((wd / "result.json").read_text())["status"] == "fail"
 
 
 def test_blocked_finalize_removes_previous_success_and_cannot_override_budget(tmp_path):
-    wd, plan = make_workdir(
-        tmp_path, SCEN[:1], {"S1": 1}, {"S1": flat_rpt(1, 0.4, 0.4, 0.2)}
-    )
-    assert p.finalize(wd, plan, [], []) == 0
+    wd = make_workdir(tmp_path, SCEN[:1], {"S1": 1}, {"S1": flat_rpt(1, 0.4, 0.4, 0.2)})
+    assert p.finalize(wd, [], []) == 0
     row = bound("POWER", "<=", 0.1)
     assert (
-        p.finalize(
-            wd, plan, [row], [{"id": "POWER", "met": True, "measured": "asserted"}]
-        )
+        p.finalize(wd, [row], [{"id": "POWER", "met": True, "measured": "asserted"}])
         == 2
     )
     assert not (wd / "result.json").exists()
-    assert p.finalize(wd, plan, [row], []) == 0
+    assert p.finalize(wd, [row], []) == 0
     assert json.loads((wd / "result.json").read_text())["status"] == "fail"
 
 
 def test_blocked_finalize_missing_verdict_removes_previous_success(tmp_path):
-    wd, plan = make_workdir(
-        tmp_path, SCEN[:1], {"S1": 1}, {"S1": flat_rpt(1, 0.4, 0.4, 0.2)}
-    )
-    assert p.finalize(wd, plan, [], []) == 0
-    assert p.finalize(wd, plan, [{"id": "REPORT"}], []) == 2
+    wd = make_workdir(tmp_path, SCEN[:1], {"S1": 1}, {"S1": flat_rpt(1, 0.4, 0.4, 0.2)})
+    assert p.finalize(wd, [], []) == 0
+    assert p.finalize(wd, [{"id": "REPORT"}], []) == 2
     assert not (wd / "result.json").exists()
 
 
 def test_lower_bound_reports_the_smallest_measurement(tmp_path):
-    wd, plan = make_workdir(
+    wd = make_workdir(
         tmp_path,
         SCEN,
         {"S1": 1, "S2": 1},
@@ -933,7 +918,7 @@ def test_lower_bound_reports_the_smallest_measurement(tmp_path):
             "S2": flat_rpt(2, 0.8, 0.8, 0.4),
         },
     )
-    rc, data = p.run(plan, wd, [bound("LOW", ">=", 1.5)])
+    rc, data = p.run(wd, [bound("LOW", ">=", 1.5)])
     assert rc == 0
     assert data["requirements"][0]["actual"] == 1
     assert data["requirements"][0]["met"] is False

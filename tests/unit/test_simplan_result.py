@@ -36,21 +36,13 @@ GOOD = {
             "covers": ["CHK-0"],
         }
     ],
-    "power_scenarios": [
-        {
-            "id": "S1",
-        }
-    ],
 }
 
 
 def split(wd, scaffold):
-    """The plan's machine half is three files on disk; the tests author one dict."""
+    """The plan's machine half is two files on disk; the tests author one dict."""
     doc = dict(scaffold)
-    for name, key in (
-        ("sequences.json", "sequences"),
-        ("power-scenarios.json", "power_scenarios"),
-    ):
+    for name, key in (("sequences.json", "sequences"),):
         (wd / name).write_text(json.dumps(doc.pop(key, [])))
     (wd / "tb-scaffold.json").write_text(json.dumps(doc))
 
@@ -170,7 +162,6 @@ def test_enumerate_artifacts_fixed_set_present_only(tmp_path):
         "verification-plan.md",
         "tb-scaffold.json",
         "sequences.json",
-        "power-scenarios.json",
         "plan-review",
     ]
     assert all(set(a) == {"path"} for a in arts)  # the path IS the identity

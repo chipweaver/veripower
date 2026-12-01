@@ -22,7 +22,7 @@ new session so its adapter context uses the installed paths. Configure the task'
 execution permissions in Codex; hook trust and command permission are separate.
 
 Ask the agent to list VeriPower skills. With reviewed requirements at
-`{module_dir}/intent/brainstorm.md`, run `design-flow` for the module's absolute
+`{workspace_dir}/intent/brainstorm.md`, run `design-flow` for the workspace's absolute
 path. If requirements need discussion, use `brainstorm` in a separate session first.
 See the [User Guide](../docs/USER-MANUAL.md) for task preparation and continuation,
 and the [EDA environment guide](../docs/eda-env.md) for execution prerequisites.

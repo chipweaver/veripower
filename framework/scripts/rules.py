@@ -13,6 +13,7 @@ class Rule:
     workdir_root: tuple[str, ...]
     inputs: dict[str, tuple[str, ...]] = field(default_factory=dict)
     proof: str | None = None
+    requires: tuple[str, ...] = ()  # engineering conclusions required before work
     params: tuple[str, ...] = ()
     # Diagnostic rule used when a failure names no repair owner.
     triage: str | None = None
@@ -108,6 +109,7 @@ RULES: dict[str, Rule] = {
             "requirements": ("Design/specification/requirements.json",),
         },
         proof="synthesis",
+        requires=("lint-cdc",),
         carry=("**",),
     ),
     "timing-analysis": Rule(
@@ -135,8 +137,6 @@ RULES: dict[str, Rule] = {
             # NOT constraint-annotations.json: simulation consumes only the file layout,
             # so binding it would let an annotation-only edit falsely invalidate.
             "plan": ("Verification/simulation-plan/verification-plan.md",),
-            # NOT power-scenarios.json: simulation builds no power test, so binding it
-            # would let a scenario-only edit falsely invalidate a full compile + regress.
             "scaffold": (
                 "Verification/simulation-plan/tb-scaffold.json",
                 "Verification/simulation-plan/sequences.json",
@@ -173,10 +173,6 @@ RULES: dict[str, Rule] = {
                 "Verification/simulation/tests",
                 "Verification/simulation/env.sh",
                 "Verification/simulation/filelist.f",
-            ),
-            "plan": (
-                "Verification/simulation-plan/verification-plan.md",
-                "Verification/simulation-plan/power-scenarios.json",
             ),
             "requirements": ("Design/specification/requirements.json",),
         },
@@ -221,9 +217,18 @@ INTENT_DOC: str = "intent/brainstorm.md"
 
 # Advisory ordering applies to scheduled or running predecessors, independently of artifact edges.
 ADVISORY_ORDER: dict[str, tuple[str, ...]] = {
-    "synthesis": ("lint-cdc",),
     "power-analysis": ("timing-analysis",),
 }
+
+
+def stages() -> list[str]:
+    """Registered stages that establish engineering conclusions."""
+    return [name for name, rule in RULES.items() if rule.proof is not None]
+
+
+def dependencies(rule_name: str) -> set[str]:
+    """Work prerequisites, distinct from artifact ownership and repair routing."""
+    return input_producers(rule_name) | set(RULES[rule_name].requires)
 
 
 def producer_of(artifact_relpath: str) -> str | None:

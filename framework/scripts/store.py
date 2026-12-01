@@ -21,8 +21,8 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 EVENT_SCHEMA_DIR = PLUGIN_ROOT / "framework" / "references" / "schemas" / "events"
 
 
-def read_events(module: str) -> list[dict]:
-    p = Path(module) / "events.jsonl"
+def read_events(workspace: str) -> list[dict]:
+    p = Path(workspace) / "events.jsonl"
     if not p.exists():
         return []
     out = []
@@ -51,12 +51,12 @@ def envelope_registry() -> Registry:
     return Registry().with_resource(ENVELOPE_URI, envelope)
 
 
-def freeze_inputs(module: str) -> None:
+def freeze_inputs(workspace: str) -> None:
     """Keep intent owner-read-only, including between runs and during queries.
 
     Preserve other permission bits and leave symlink targets unchanged."""
     for key in rules.PIPELINE_INPUTS:
-        root = Path(module) / key
+        root = Path(workspace) / key
         if not root.exists():
             continue
         for q in (root, *root.rglob("*")):
@@ -69,7 +69,7 @@ def freeze_inputs(module: str) -> None:
                 q.chmod(mode & ~0o200)
 
 
-def append_event(module: str, event: dict, ts: str) -> None:
+def append_event(workspace: str, event: dict, ts: str) -> None:
     etype = event.get("type")
     schema_path = EVENT_SCHEMA_DIR / f"{etype}.schema.json"
     if not schema_path.is_file():
@@ -82,8 +82,8 @@ def append_event(module: str, event: dict, ts: str) -> None:
         )
     except jsonschema.ValidationError as e:
         sys.exit(f"append_event: {etype} schema violation: {e.message}")
-    read_events(module)
-    p = Path(module) / "events.jsonl"
+    read_events(workspace)
+    p = Path(workspace) / "events.jsonl"
     p.parent.mkdir(parents=True, exist_ok=True)
     previous = p.read_bytes() if p.exists() else b""
     separator = b"\n" if previous and not previous.endswith(b"\n") else b""

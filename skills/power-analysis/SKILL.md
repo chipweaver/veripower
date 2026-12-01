@@ -1,6 +1,6 @@
 ---
 name: power-analysis
-description: Build and check power experiments, calculate averaged gate-level power with SAIF and PT-PX, and assess the results against the task's power requirements; not for functional regression or static timing analysis.
+description: Plan, build and check power experiments, calculate averaged gate-level power with SAIF and PT-PX, and assess the results against the task's power requirements; not for functional regression or static timing analysis.
 ---
 
 # Power Analysis
@@ -10,8 +10,7 @@ what the measurement establishes. The supplied tools use gate-level simulation, 
 interval-average power; this does not establish instantaneous peak power or IR drop.
 
 Read `{workdir}/dispatch.json` for input locations. `intent`, `design` and `requirements` give the
-goals, design choices and budgets. Read both `plan/verification-plan.md` for measurement meaning
-and `plan/power-scenarios.json` for identifiers. `netlist/out/` contains the implementation and
+goals, design choices and budgets. `netlist/out/` contains the implementation and
 constraints; `tb_env` provides reusable verification sources, data, scripts and setup. Inspect what
 you reuse, including any services behind a reference-model bridge. Write under `{workdir}`;
 shared inputs remain read-only.
@@ -22,13 +21,16 @@ The framework carries published experiment sources, setup and measurements into 
 without the old verdict. Choose the work from changed inputs and the measurement being claimed.
 Reuse artifacts whose implementation, conditions and scope still apply; a budget-only change can use existing reports.
 
+Describe the intended measurements and their results in `analysis.md`.
+List the experiment identifiers in `power-scenarios.json` using [its schema](references/power-scenarios.schema.json).
+
 For a new workdir, prepare editable setup (`<skill>` is this skill's directory):
 
 ```bash
 python3 <skill>/scripts/power/__main__.py bootstrap --workdir {workdir} [--top <TOP>]
 ```
 
-Bootstrap resolves the netlist top and plan, and installs missing templates. It does not run tools
+Bootstrap resolves the netlist top and installs missing templates. It does not run tools
 or require simulation inputs for a calculation-only task. Existing authored files survive rework;
 check their settings against this round's inputs. Use the project's actual libraries and models.
 

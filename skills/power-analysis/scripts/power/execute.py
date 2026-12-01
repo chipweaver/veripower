@@ -1,6 +1,5 @@
 """Run authored experiments or independently calculate their power."""
 
-import json
 import os
 import shutil
 import subprocess
@@ -12,8 +11,7 @@ from power.scenarios import load
 def run(workdir, mode):
     workdir = Path(workdir).resolve()
     (workdir / "result.json").unlink(missing_ok=True)
-    inputs = json.loads((workdir / "dispatch.json").read_text())["inputs"]
-    scenario_ids = load(inputs["plan"])
+    scenario_ids = load(workdir)
     # Clear the whole selected set before launching anything, including attempts interrupted
     # before reaching later scenarios. No old report may qualify a new partial execution.
     for scenario_id in scenario_ids:

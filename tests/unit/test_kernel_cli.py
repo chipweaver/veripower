@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from workflow_helpers import configure_all, decide_all
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = str(ROOT / "framework" / "scripts" / "kernel.py")
@@ -33,6 +34,13 @@ def utc_timestamp() -> str:
 
 
 def run(tmp_path, *args):
+    # These existing CLI scenarios explicitly exercise the complete pipeline.
+    # Configuration entry behavior is tested without this helper in test_workflow.
+    if args[0] in {"decide", "signoff"} and "--workspace" in args:
+        module = Path(args[args.index("--workspace") + 1])
+        module = module if module.is_absolute() else tmp_path / module
+        if module.is_dir():
+            configure_all(str(module))
     return subprocess.run(
         [sys.executable, SCRIPT, *args],
         capture_output=True,
@@ -110,7 +118,7 @@ def dispatch_write_reap(tmp_path, module, rule, files):
     d = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         rule,
@@ -129,7 +137,7 @@ def dispatch_write_reap(tmp_path, module, rule, files):
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     return run_json(
-        tmp_path, "reap", "--module", module, "--rule", rule, "--run", str(d["run"])
+        tmp_path, "reap", "--workspace", module, "--rule", rule, "--run", str(d["run"])
     )
 
 
@@ -152,7 +160,6 @@ STAGE_FILES = {
         "verification-plan.md": "plan v1",
         "tb-scaffold.json": "{}",
         "sequences.json": "[]",
-        "power-scenarios.json": "[]",
     },
     "rtl-design": {
         "src/top.v": "module top; endmodule",
@@ -182,6 +189,8 @@ STAGE_FILES = {
         "tests/testlist.json": "[]",
     },
     "power-analysis": {
+        "power-scenarios.json": '[{"id":"run1"}]',
+        "analysis.md": "power measurement purpose and evidence",
         "reports_ptpx/run1/power_hier.rpt": "power ok",
     },
 }
@@ -199,6 +208,7 @@ REVIEW_CONTENT = {
 def build_full_chain(tmp_path, module):
     """Dispatch, write and reap all stages without recording acceptance."""
     write_file(module, "intent/brainstorm.md", "b1")
+    configure_all(module)
     for rule in rules.FORWARD_PRIORITY:
         files = {**STAGE_FILES[rule], **REVIEW_CONTENT.get(rule, {})}
         outcome = dispatch_write_reap(tmp_path, module, rule, files)
@@ -208,7 +218,7 @@ def build_full_chain(tmp_path, module):
 def test_cold_start_decide_dispatches_specification(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    a = run_json(tmp_path, "decide", "--module", "m")
+    a = run_json(tmp_path, "decide", "--workspace", "m")
     assert a["action"] == "DISPATCH"
     assert a["rule"] == "specification"
     assert a["execution"] == "main-thread"
@@ -217,9 +227,9 @@ def test_cold_start_decide_dispatches_specification(tmp_path, monkeypatch):
 def test_dispatch_then_decide_yields(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    d = run_json(tmp_path, "dispatch", "--module", "m", "--rule", "specification")
+    d = run_json(tmp_path, "dispatch", "--workspace", "m", "--rule", "specification")
     assert d["ok"] is True
-    a = run_json(tmp_path, "decide", "--module", "m")
+    a = run_json(tmp_path, "decide", "--workspace", "m")
     assert a["action"] == "YIELD"
     assert a["in_flight"] == [{"rule": "specification", "run": 1}]
 
@@ -239,7 +249,7 @@ def test_full_mini_loop_dispatch_result_reap_decide(tmp_path, monkeypatch):
     # specification's proof is now valid on disk (promoted); decide advances forward
     # to the next required proof — simulation-plan (index 1 < rtl-design's index 2
     # in FORWARD_PRIORITY; both become available off the same specification outputs).
-    a = run_json(tmp_path, "decide", "--module", "m")
+    a = run_json(tmp_path, "decide", "--workspace", "m")
     assert a["action"] == "DISPATCH"
     assert a["rule"] == "simulation-plan"
 
@@ -252,7 +262,7 @@ def test_reap_schema_violation_blocks_and_skips_promote(tmp_path, monkeypatch):
     # malformed-but-status-bearing result.json must never mint a valid proof.
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    d = run_json(tmp_path, "dispatch", "--module", "m", "--rule", "specification")
+    d = run_json(tmp_path, "dispatch", "--workspace", "m", "--rule", "specification")
     workdir = d["workdir"]
     write_file("m", f"{workdir}/design.md", "d1")
     write_file(
@@ -261,7 +271,7 @@ def test_reap_schema_violation_blocks_and_skips_promote(tmp_path, monkeypatch):
         json.dumps({"status": "pass", "artifacts": [{"path": "design.md"}]}),
     )
     r = run_json(
-        tmp_path, "reap", "--module", "m", "--rule", "specification", "--run", "1"
+        tmp_path, "reap", "--workspace", "m", "--rule", "specification", "--run", "1"
     )
     assert r["ok"] and r["verdict"] == "blocked"
     assert "stage" in r["reason"] and "required" in r["reason"]
@@ -279,14 +289,14 @@ def test_signoff_close_end_to_end(tmp_path, monkeypatch):
     # Readiness is distinct from the explicit acceptance recorded by signoff.
     monkeypatch.chdir(tmp_path)
     build_full_chain(tmp_path, "close")
-    assert run_json(tmp_path, "status", "--module", "close")["signed_off"] is False
-    a = run_json(tmp_path, "decide", "--module", "close", "--closing")
+    assert run_json(tmp_path, "status", "--workspace", "close")["signed_off"] is False
+    a = run_json(tmp_path, "decide", "--workspace", "close", "--closing")
     assert a["action"] == "DONE"  # gate clear — but nothing is signed off yet
-    assert run_json(tmp_path, "status", "--module", "close")["signed_off"] is False
+    assert run_json(tmp_path, "status", "--workspace", "close")["signed_off"] is False
     s = run_json(
         tmp_path,
         "signoff",
-        "--module",
+        "--workspace",
         "close",
         "--provenance",
         "owner",
@@ -294,7 +304,7 @@ def test_signoff_close_end_to_end(tmp_path, monkeypatch):
         "tapeout rc1",
     )
     assert s["ok"] is True
-    assert run_json(tmp_path, "status", "--module", "close")["signed_off"] is True
+    assert run_json(tmp_path, "status", "--workspace", "close")["signed_off"] is True
     # The response identifies the conclusions and evidence accepted.
     basis = {b["proof"]: b for b in s["basis"]}
     assert set(basis) == set(a["basis"][i]["proof"] for i in range(len(a["basis"])))
@@ -353,7 +363,7 @@ def test_signoff_stays_bound_to_the_accepted_evidence(tmp_path, monkeypatch):
 
 def test_unknown_rule_argparse_exits_cleanly(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    r = run(tmp_path, "dispatch", "--module", "m", "--rule", "bogus-rule")
+    r = run(tmp_path, "dispatch", "--workspace", "m", "--rule", "bogus-rule")
     assert r.returncode == 2
     assert "invalid choice" in r.stderr
     assert "Traceback" not in r.stderr
@@ -370,7 +380,7 @@ def dispatch_triage(tmp_path, module, sim_run):
     d = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -415,7 +425,7 @@ def test_triage_complete_reap_emits_outcome_and_diagnosis(tmp_path, monkeypatch)
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -489,7 +499,7 @@ def test_triage_splits_one_analysis_into_one_diagnosis_per_root_cause(
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -524,7 +534,7 @@ def test_triage_complete_reap_never_yields_fail_verdict(tmp_path, monkeypatch):
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -564,7 +574,7 @@ def test_unresolved_triage_is_delivered_and_uses_existing_decision_path(
     )
     assert proc.returncode == 0, proc.stderr
     assert kernel.cmd_reap(module, "simulation", d["run"])["verdict"] == "fail"
-    action = kernel.schedule.decide(module)
+    action = decide_all(module)
     assert action["rule"] == "simulation-triage"
     td = kernel.cmd_dispatch(
         module, action["rule"], None, action["params"], action["caused_by"]
@@ -598,7 +608,7 @@ def test_unresolved_triage_is_delivered_and_uses_existing_decision_path(
     assert "attribution" not in diagnosis and "fix_owner" not in diagnosis
     assert (Path(module) / "Verification/simulation-triage/result.json").exists()
     for unused in range(2):
-        action = kernel.schedule.decide(module)
+        action = decide_all(module)
         assert action["action"] == "ESCALATE"
         assert action["candidates"] == [
             {"diagnosis": diagnosis["id"], "reason": reason}
@@ -615,13 +625,13 @@ def test_unresolved_triage_is_delivered_and_uses_existing_decision_path(
         "New observation identifies the checker defect",
         diagnosis["id"],
     )["ok"]
-    action = kernel.schedule.decide(module)
+    action = decide_all(module)
     assert action["action"] == "DISPATCH" and action["rule"] == "simulation"
     assert action["caused_by"] == [["simulation", d["run"]]]
     assert action["diagnosis_refs"] == ["resolved"]
     # Recollecting the same analysis must not undo the resolved attribution.
     assert kernel.cmd_reap(module, "simulation-triage", td["run"])["verdict"] == "pass"
-    action = kernel.schedule.decide(module)
+    action = decide_all(module)
     assert action["action"] == "DISPATCH" and action["diagnosis_refs"] == ["resolved"]
 
 
@@ -642,7 +652,7 @@ def test_triage_local_root_cause_names_local_repair(tmp_path, monkeypatch):
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -669,7 +679,7 @@ def test_reap_never_dispatched_ok_false_no_event_appended(tmp_path, monkeypatch)
     write_file(module, "intent/brainstorm.md", "b1")
     before = store.read_events(module)
     r = run_json(
-        tmp_path, "reap", "--module", module, "--rule", "specification", "--run", "1"
+        tmp_path, "reap", "--workspace", module, "--rule", "specification", "--run", "1"
     )
     assert r["ok"] is False
     assert store.read_events(module) == before
@@ -684,7 +694,9 @@ def test_dispatch_triage_without_sim_run_rejected(tmp_path, monkeypatch):
     # violation AFTER the outcome already landed -> half-reap. Reject the dispatch up front.
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    r = run_json(tmp_path, "dispatch", "--module", "m", "--rule", "simulation-triage")
+    r = run_json(
+        tmp_path, "dispatch", "--workspace", "m", "--rule", "simulation-triage"
+    )
     assert r["ok"] is False
     assert "sim_run" in r["error"]
 
@@ -697,9 +709,9 @@ def test_unknown_module_directory_is_a_hard_error(tmp_path, monkeypatch):
     tree — which is exactly what a real module still waiting for its document reports."""
     monkeypatch.chdir(tmp_path)
     for verb in ("status", "decide"):
-        r = run(tmp_path, verb, "--module", "nosuch")
+        r = run(tmp_path, verb, "--workspace", "nosuch")
         assert r.returncode != 0, r.stdout
-        assert "no module directory" in r.stderr
+        assert "no workspace directory" in r.stderr
         assert str(tmp_path / "nosuch") in r.stderr
 
 
@@ -724,7 +736,7 @@ def test_triage_reap_never_leaves_half_reap(tmp_path, monkeypatch):
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -755,7 +767,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
     run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -774,7 +786,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
     run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -785,7 +797,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
     run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -822,7 +834,7 @@ def test_dispatch_consumer_in_virgin_module_rejected(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     module = "virgin"
     write_file(module, "intent/brainstorm.md", "b1")
-    r = run_json(tmp_path, "dispatch", "--module", module, "--rule", "synthesis")
+    r = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "synthesis")
     assert r["ok"] is False
     assert "not available" in r["error"]
 
@@ -861,7 +873,7 @@ def test_unresolved_triage_without_reason_is_incomplete(tmp_path, monkeypatch):
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "simulation-triage",
@@ -885,7 +897,7 @@ def test_reap_stale_produced_at_blocked_no_promote(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     module = "stale1"
     write_file(module, "intent/brainstorm.md", "b1")
-    d = run_json(tmp_path, "dispatch", "--module", module, "--rule", "specification")
+    d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "specification")
     workdir = d["workdir"]
     for rel, content in STAGE_FILES["specification"].items():
         write_file(module, f"{workdir}/{rel}", content)
@@ -899,7 +911,7 @@ def test_reap_stale_produced_at_blocked_no_promote(tmp_path, monkeypatch):
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     r = run_json(
-        tmp_path, "reap", "--module", module, "--rule", "specification", "--run", "1"
+        tmp_path, "reap", "--workspace", module, "--rule", "specification", "--run", "1"
     )
     assert r == {
         "ok": True,
@@ -922,7 +934,7 @@ def test_reap_same_second_produced_at_not_misjudged(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     module = "boundary1"
     write_file(module, "intent/brainstorm.md", "b1")
-    d = run_json(tmp_path, "dispatch", "--module", module, "--rule", "specification")
+    d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "specification")
     dispatch_ts = store.read_events(module)[-1]["ts"]  # %Y-%m-%dT%H:%M:%S.%fZ
     workdir = d["workdir"]
     for rel, content in STAGE_FILES["specification"].items():
@@ -937,7 +949,7 @@ def test_reap_same_second_produced_at_not_misjudged(tmp_path, monkeypatch):
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     r = run_json(
-        tmp_path, "reap", "--module", module, "--rule", "specification", "--run", "1"
+        tmp_path, "reap", "--workspace", module, "--rule", "specification", "--run", "1"
     )
     assert r["verdict"] == "pass", r
 
@@ -946,7 +958,7 @@ def test_reap_unparseable_produced_at_blocked(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     module = "stale2"
     write_file(module, "intent/brainstorm.md", "b1")
-    d = run_json(tmp_path, "dispatch", "--module", module, "--rule", "specification")
+    d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "specification")
     workdir = d["workdir"]
     for rel, content in STAGE_FILES["specification"].items():
         write_file(module, f"{workdir}/{rel}", content)
@@ -960,7 +972,7 @@ def test_reap_unparseable_produced_at_blocked(tmp_path, monkeypatch):
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     r = run_json(
-        tmp_path, "reap", "--module", module, "--rule", "specification", "--run", "1"
+        tmp_path, "reap", "--workspace", module, "--rule", "specification", "--run", "1"
     )
     assert r["verdict"] == "blocked"
     assert store.read_events(module)[-1]["reason"] == "produced_at_unparseable"
@@ -991,7 +1003,7 @@ def test_dispatch_writes_dispatch_json(tmp_path, monkeypatch):
     r = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         "m",
         "--rule",
         "specification",
@@ -1012,7 +1024,7 @@ def test_dispatch_carries_author_previous_round(tmp_path, monkeypatch):
     r = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         "m",
         "--rule",
         "specification",
@@ -1026,16 +1038,17 @@ def test_dispatch_injects_no_upstream_byte_copy(tmp_path, monkeypatch):
     # injected as a location, never copied into the workdir. (Half b — editing canonical
     # invalidates the proof — is covered by test_facts_freshness input-change tests.)
     monkeypatch.chdir(tmp_path)
-    # seed enough upstream so synthesis is dispatchable: specification then rtl-design,
+    # Seed product inputs and the engineering prerequisite before synthesis.
     # each taken through a real dispatch+result+reap (mirrors dispatch_write_reap /
     # build_full_chain) so their outcomes are recorded and rule_available sees them.
     write_file("m", "intent/brainstorm.md", "bs")
     dispatch_write_reap(tmp_path, "m", "specification", STAGE_FILES["specification"])
     dispatch_write_reap(tmp_path, "m", "rtl-design", STAGE_FILES["rtl-design"])
+    dispatch_write_reap(tmp_path, "m", "lint-cdc", STAGE_FILES["lint-cdc"])
     r = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         "m",
         "--rule",
         "synthesis",
@@ -1060,7 +1073,7 @@ def test_dispatch_proof_inputs_excludes_self_carry(tmp_path, monkeypatch):
     run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         "m",
         "--rule",
         "specification",
@@ -1093,7 +1106,7 @@ def test_a_read_only_verb_freezes_the_intent_tree(tmp_path, monkeypatch):
     write_file(module, "intent/reference/model.py", "X = 1\n")
     ref = Path(module) / "intent/reference/model.py"
     assert ref.stat().st_mode & 0o200
-    reply = run_json(tmp_path, "status", "--module", module)
+    reply = run_json(tmp_path, "status", "--workspace", module)
     assert reply["stages"]["specification"] == "missing"
     for path in (ref, ref.parent, Path(module) / "intent"):
         assert not path.stat().st_mode & 0o200
@@ -1112,13 +1125,13 @@ def test_queries_do_not_chmod_protected_intent(
 ):
     module = tmp_path / "observed"
     write_file(module, "intent/reference/model.py", "X = 1\n")
-    run_json(tmp_path, "status", "--module", str(module))
+    run_json(tmp_path, "status", "--workspace", str(module))
 
     def denied_chmod(*args, **kwargs):
         raise PermissionError("Read-only sandbox rejects chmod")
 
     monkeypatch.setattr(Path, "chmod", denied_chmod)
-    monkeypatch.setattr(sys, "argv", [SCRIPT, *arguments, "--module", str(module)])
+    monkeypatch.setattr(sys, "argv", [SCRIPT, *arguments, "--workspace", str(module)])
     kernel.main()
     json.loads(capsys.readouterr().out)
     assert not (module / "events.jsonl").exists()
@@ -1133,7 +1146,7 @@ def test_query_freeze_prevents_reference_bytecode_without_touching_link_targets(
     outside.write_text("X = 2\n")
     original_mode = outside.stat().st_mode
     (reference.parent / "external.py").symlink_to(outside)
-    run_json(tmp_path, "status", "--module", str(module))
+    run_json(tmp_path, "status", "--workspace", str(module))
     assert outside.stat().st_mode == original_mode
     assert (reference.parent / "external.py").is_symlink()
     before = facts.fingerprint(module / "intent")
@@ -1183,7 +1196,7 @@ def test_dispatch_rejects_non_object_params_before_allocating_run(tmp_path):
         reply = run_json(
             tmp_path,
             "dispatch",
-            "--module",
+            "--workspace",
             str(module),
             "--rule",
             "specification",
@@ -1200,13 +1213,13 @@ def test_reap_reports_non_object_result_schema_error(tmp_path):
     (module / "intent").mkdir(parents=True)
     (module / "intent/brainstorm.md").write_text("intent")
     dispatched = run_json(
-        tmp_path, "dispatch", "--module", str(module), "--rule", "specification"
+        tmp_path, "dispatch", "--workspace", str(module), "--rule", "specification"
     )
     (Path(dispatched["workdir"]) / "result.json").write_text("[]")
     reply = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         str(module),
         "--rule",
         "specification",
@@ -1228,7 +1241,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
     build_full_chain(tmp_path, module)
     upstream = Path(module) / "Design/rtl-design/src"
     before = facts.fingerprint(upstream)
-    d = run_json(tmp_path, "dispatch", "--module", module, "--rule", "simulation")
+    d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "simulation")
     result = {
         "stage": "simulation",
         "produced_at": utc_timestamp(),
@@ -1249,7 +1262,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         run_json(
             tmp_path,
             "reap",
-            "--module",
+            "--workspace",
             module,
             "--rule",
             "simulation",
@@ -1278,7 +1291,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
             run_json(
                 tmp_path,
                 "reap",
-                "--module",
+                "--workspace",
                 module,
                 "--rule",
                 "simulation-triage",
@@ -1291,7 +1304,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         assert run_json(
             tmp_path,
             "diagnose",
-            "--module",
+            "--workspace",
             module,
             "--id",
             "review",
@@ -1308,7 +1321,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
             "--reason",
             "TB syntax error",
         )["ok"]
-    action = run_json(tmp_path, "decide", "--module", module)
+    action = run_json(tmp_path, "decide", "--workspace", module)
     assert (action["action"], action["rule"]) == ("DISPATCH", "simulation")
     repair = run_json(tmp_path, *action["dispatch_args"])
     assert repair["ok"]
@@ -1316,7 +1329,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         (Path(module) / repair["workdir"] / "dispatch.json").read_text()
     )
     assert any(f"runs/{d['run']}/result.json" in p for p in dispatch["caused_by"])
-    assert run_json(tmp_path, "decide", "--module", module)["action"] == "YIELD"
+    assert run_json(tmp_path, "decide", "--workspace", module)["action"] == "YIELD"
     write_file(module, repair["workdir"] + "/tb/uvm/check.sv", "// repaired checker\n")
     result.update(status="pass", produced_at=utc_timestamp(), stage_specific={})
     write_file(module, repair["workdir"] + "/result.json", json.dumps(result))
@@ -1324,7 +1337,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         run_json(
             tmp_path,
             "reap",
-            "--module",
+            "--workspace",
             module,
             "--rule",
             "simulation",
@@ -1333,10 +1346,10 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         )["verdict"]
         == "pass"
     )
-    status = run_json(tmp_path, "status", "--module", module)
+    status = run_json(tmp_path, "status", "--workspace", module)
     assert status["stages"]["simulation"] == "valid"
     assert facts.fingerprint(upstream) == before
-    assert run_json(tmp_path, "decide", "--module", module)["action"] != "ESCALATE"
+    assert run_json(tmp_path, "decide", "--workspace", module)["action"] != "ESCALATE"
 
 
 @pytest.mark.parametrize("source", ["decision", "triage"])
@@ -1385,7 +1398,7 @@ def test_blocked_rechecks_never_reuse_an_earlier_pass(tmp_path, monkeypatch):
             assert not kernel.cmd_signoff(module, "fixture", "incomplete delivery")[
                 "ok"
             ]
-            action = kernel.schedule.decide(module, closing=True)
+            action = decide_all(module, closing=True)
             assert action["action"] == "DISPATCH" and action["rule"] == rule
             # Correct and collect the same attempt; no historical event is edited.
             canonical = Path("baseline").joinpath(*rules.RULES[rule].workdir_root)
@@ -1400,7 +1413,7 @@ def test_blocked_rechecks_never_reuse_an_earlier_pass(tmp_path, monkeypatch):
             env["produced_at"] = utc_timestamp()
             (wd / "result.json").write_text(json.dumps(env))
             assert kernel.cmd_reap(module, rule, d["run"])["verdict"] == "pass"
-            assert kernel.schedule.decide(module)["action"] == "DONE"
+            assert decide_all(module)["action"] == "DONE"
             assert not facts.signed_off(module, store.read_events(module))
 
 

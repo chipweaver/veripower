@@ -45,11 +45,6 @@ GOOD = {
             "covers": ["CHK-0"],
         }
     ],
-    "power_scenarios": [
-        {
-            "id": "S1",
-        }
-    ],
 }
 
 
@@ -116,14 +111,11 @@ def spec(tmp_path, hints=None, top_io=None, rows=None):
 
 
 def split(tmp_path, scaffold):
-    """Project one in-memory plan dict onto the three on-disk sidecars the gate reads.
+    """Project one in-memory plan dict onto the two on-disk sidecars the gate reads.
     The tests keep authoring one dict because that is the shape the cross-array checks are
     about; the split is a property of the files, not of the checks."""
     doc = dict(scaffold)
-    for name, key in (
-        ("sequences.json", "sequences"),
-        ("power-scenarios.json", "power_scenarios"),
-    ):
+    for name, key in (("sequences.json", "sequences"),):
         (tmp_path / name).write_text(json.dumps(doc.pop(key, [])))
     (tmp_path / "tb-scaffold.json").write_text(json.dumps(doc))
 
@@ -313,22 +305,6 @@ def test_sequence_without_agent_fails(tmp_path):
     assert proc.returncode != 0 and "agent" in proc.stderr
 
 
-def test_sequence_ref_unknown_fails(tmp_path):
-    s = copy.deepcopy(GOOD)
-    s["power_scenarios"][0]["sequence_ref"] = "ghost"
-    proc = run(tmp_path, s, check=False)
-    assert proc.returncode != 0 and "sequence_ref" in proc.stderr
-
-
-def test_sequence_ref_non_string_fails(tmp_path):
-    # A non-string sequence_ref must fail structurally (clean message), not crash with a
-    # TypeError in the semantic membership check (power_scenarios items are addP:true).
-    s = copy.deepcopy(GOOD)
-    s["power_scenarios"][0]["sequence_ref"] = ["smoke"]
-    proc = run(tmp_path, s, check=False)
-    assert proc.returncode != 0 and "sequence_ref" in proc.stderr
-
-
 def test_duplicate_agent_name_fails(tmp_path):
     s = copy.deepcopy(GOOD)
     s["agents"][1]["name"] = "drv"  # both agents now named "drv"
@@ -346,7 +322,7 @@ def test_skipped_checks_shape_validated(tmp_path):
 
 
 # ---- power scenarios the requirements name ----
-def test_power_bound_naming_an_undefined_scenario_fails(tmp_path):
+def test_functional_plan_does_not_define_power_scenarios(tmp_path):
     rows = [
         *ROWS,
         {
@@ -357,20 +333,8 @@ def test_power_bound_naming_an_undefined_scenario_fails(tmp_path):
         },
     ]
     proc = run(tmp_path, GOOD, check=False, rows=rows)
-    assert proc.returncode != 0 and "R-9" in proc.stderr and "'idle'" in proc.stderr
-
-
-def test_power_bound_naming_a_defined_scenario_passes(tmp_path):
-    rows = [
-        *ROWS,
-        {
-            "id": "R-9",
-            "verbatim": "S1 power below 2 mW",
-            "judge": "power-analysis",
-            "target": {"dim": "power_mw", "op": "<", "value": 2, "scenario": "S1"},
-        },
-    ]
-    assert run(tmp_path, GOOD, rows=rows).returncode == 0
+    assert proc.returncode == 0, proc.stderr
+    assert not (tmp_path / "power-scenarios.json").exists()
 
 
 # ---- coverage matrix ----
@@ -469,7 +433,6 @@ def test_agent_name_needs_no_unwrapping():
             "rm": {"inports": ["m_wb_txn_agent"]},
             "scoreboard": {"observer": "m_wb_txn_agent"},
             "testpoints": [],
-            "power_scenarios": [],
         }
     )
     assert errs == []

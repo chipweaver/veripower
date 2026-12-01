@@ -70,10 +70,10 @@ def test_power_refuses_a_dim_it_does_not_measure(tmp_path):
     destination.mkdir(parents=True)
     shutil.copy2(reports / "rounded-power.rpt", destination / "power_flat.rpt")
     (destination / "switching_activity.rpt").write_text(" Nets 4(100.00%) 0(0.00%) 4\n")
-    (tmp_path / "power-scenarios.json").write_text('[{"id":"workload"}]')
+    (wd / "power-scenarios.json").write_text('[{"id":"workload"}]')
     row = {"id": "R-X", "target": {"dim": "area_um2", "op": "<=", "value": 5}}
     with pytest.raises(ValueError) as exc:
-        result.run(tmp_path, wd, [row])
+        result.run(wd, [row])
     assert "area_um2" in str(exc.value) and "does not measure" in str(exc.value)
 
 

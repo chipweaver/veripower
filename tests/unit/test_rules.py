@@ -12,11 +12,7 @@ SKILLS_DIR = ROOT / "skills"
 
 def test_nine_rules_eight_stages_plus_triage():
     assert len(rules.RULES) == 9
-    # FORWARD_PRIORITY doubles as the signoff obligation set (STAGE_PROOFS /
-    # facts.signoff_gate, which iterates it whole), so anchor it to the SEMANTIC property —
-    # proof-producing rules — not a hardcoded name exclusion. A future proof-rule added to
-    # RULES but not FORWARD_PRIORITY would otherwise be silently exempt from the gate (F-5).
-    assert set(rules.FORWARD_PRIORITY) == {
+    assert set(rules.stages()) == {
         n for n, r in rules.RULES.items() if r.proof is not None
     }
     assert "simulation-triage" in rules.RULES
@@ -60,19 +56,25 @@ def test_advisory_edges_reference_registered_rules_and_stay_acyclic():
         for p in prereqs:
             assert p in rules.RULES
     graph = {
-        n: rules.input_producers(n) | set(rules.ADVISORY_ORDER.get(n, ()))
+        n: rules.dependencies(n) | set(rules.ADVISORY_ORDER.get(n, ()))
         for n in rules.RULES
     }
     assert_acyclic(graph)
 
 
+def test_required_checks_are_registered_conclusions_not_artifact_owners():
+    for name, rule in rules.RULES.items():
+        for prerequisite in rule.requires:
+            assert prerequisite in rules.stages()
+            assert prerequisite in rules.dependencies(name)
+    assert "lint-cdc" in rules.dependencies("synthesis")
+    assert "lint-cdc" not in rules.input_producers("synthesis")
+    assert "lint-cdc" not in rules.repair_owners("synthesis")
+
+
 def test_advisory_edges_are_sequencing_only():
-    """ADVISORY_ORDER holds the two edges that are NOT data dependencies, and holds only
-    those. A rule with no advisory entry can never be held back by the no-overtake gate,
-    and an advisory predecessor must not also be an input producer — otherwise the gate
-    would duplicate a constraint rule_available already enforces."""
+    """Conditional sequencing does not introduce a required engineering check."""
     assert rules.ADVISORY_ORDER == {
-        "synthesis": ("lint-cdc",),
         "power-analysis": ("timing-analysis",),
     }
     for consumer, prereqs in rules.ADVISORY_ORDER.items():
@@ -143,7 +145,12 @@ def test_triage_has_upstream_inputs_and_no_proof():
     assert set(r.inputs) >= {"design", "rtl", "plan"}
 
 
-def test_power_carries_published_material_and_reads_plan_meaning():
+def test_power_owns_its_plan_and_reuses_verified_material():
     rule = rules.RULES["power-analysis"]
     assert rule.carry == ("**",)
-    assert "Verification/simulation-plan/verification-plan.md" in rule.inputs["plan"]
+    assert "plan" not in rule.inputs
+    assert rules.input_producers("power-analysis") == {
+        "specification",
+        "simulation",
+        "synthesis",
+    }

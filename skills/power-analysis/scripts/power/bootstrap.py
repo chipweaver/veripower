@@ -5,8 +5,6 @@ import shlex
 import shutil
 from pathlib import Path
 
-from power.scenarios import load
-
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates"
 
 
@@ -15,10 +13,6 @@ def run(workdir, top=None):
     dest = Path(workdir).resolve()
     inputs = json.loads((dest / "dispatch.json").read_text())["inputs"]
     syn = Path(inputs["netlist"]) / "out"
-    plan = Path(inputs["plan"])
-    load(plan)
-    if not (plan / "verification-plan.md").is_file():
-        raise ValueError(f"verification plan missing: {plan}")
     if top is None:
         candidates = list(syn.glob("*_syn.v"))
         if len(candidates) != 1:

@@ -2,8 +2,7 @@
 
 Use the original intent and resolved design choices to determine expected behavior. The sidecars
 provide the interface and check references consumed by simulation; they do not supersede the task
-when a discrepancy is found. This guide describes the functional scaffold. Power measurements
-are planned in verification-plan.md and implemented by power-analysis.
+when a discrepancy is found. This guide describes the functional scaffold.
 
 ## Interfaces and agents
 
@@ -32,6 +31,4 @@ check or explain an evidence-based exclusion. Reference-model inputs and scorebo
 must match the behavior being checked.
 
 Rows judged by simulation define the functional verification work; rows judged by simulation-plan
-can constrain the plan itself, such as its stimulus distribution or scope. A power requirement with
-`target.scenario` must name an identifier present in power-scenarios.json; measurement meaning
-belongs in the plan rather than a functional sequence binding.
+can constrain the plan itself, such as its stimulus distribution or scope.

@@ -1,11 +1,11 @@
 ---
 name: simulation-plan
-description: Use when generating or evolving a module's verification strategy, testpoints, TB scaffold and power measurement plan; not for implementing the testbench or running a regression.
+description: Use when generating or evolving a module's functional verification strategy, testpoints and TB scaffold; not for implementing the testbench, running a regression or planning power experiments.
 ---
 
 # Verification Planning
 
-Plan how the task's required behavior and power questions will be verified. Expected behavior comes
+Plan how the task's required behavior will be verified. Expected behavior comes
 from the original intent and resolved design choices. Implementation or diagnostic evidence can
 explain a discrepancy; it does not redefine the requirement being checked.
 
@@ -23,14 +23,12 @@ needed. A diagnosis supplies evidence to examine, not an automatic instruction t
 
 | Artifact | Purpose |
 |---|---|
-| `verification-plan.md` | Strategy, power measurement meaning and material decisions; use [the outline](references/verification-plan-template.md) |
+| `verification-plan.md` | Functional verification strategy and material decisions |
 | `tb-scaffold.json` | Functional agents, tests, testpoints, reference-model/scoreboard organization and skipped checks |
 | `sequences.json` | Functional sequences implemented by simulation |
-| `power-scenarios.json` | Identifiers for the power measurements explained in the plan |
 
 The sidecar formats are [tb-scaffold.schema.json](references/tb-scaffold.schema.json),
-[sequences.schema.json](references/sequences.schema.json) and
-[power-scenarios.schema.json](references/power-scenarios.schema.json).
+[sequences.schema.json](references/sequences.schema.json).
 [spec-input-contract.md](references/spec-input-contract.md) explains how the specification feeds
 the functional scaffold and sequence reuse.
 
@@ -38,10 +36,6 @@ Account for each `check-hints.json` check in `testpoints[].covers[]` or a justif
 entry. Assess disputed expectations and reachability against the original requirement and technical
 evidence. Correct mistaken testpoints and report implementation defects to their owner. Record
 material scope decisions in the plan.
-
-Use [power-scenarios-template.md](references/power-scenarios-template.md) for task-relevant power
-planning. Keep measurement meaning in verification-plan.md and identifiers in power-scenarios.json;
-power-analysis implements the experiment.
 
 ## Check and review
 

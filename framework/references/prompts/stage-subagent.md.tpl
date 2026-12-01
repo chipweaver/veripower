@@ -1,6 +1,6 @@
 You are executing a stage assigned by VeriPower's design-flow orchestrator.
 
-Module:   {module}
+Workspace: {workspace}
 Stage:    {stage}
 Workdir:  {workdir}
 

@@ -1,11 +1,4 @@
-"""simplan.plan — the plan's three sidecars: their names, their schemas, and the merge.
-
-`tb-scaffold.json` (what simulation builds the TB from), `sequences.json` (simulation's functional roster) and `power-scenarios.json` (power-analysis's alone) together hold everything the
-plan carries in machine form. They are three files so each consumer declares only what it reads
-(rules.py).
-
-load_plan validates and merges the sidecars for cross-file checks.
-"""
+"""Read the functional scaffold and sequence roster for cross-file checks."""
 
 from __future__ import annotations
 
@@ -16,13 +9,11 @@ from jsonschema import Draft202012Validator
 
 SCAFFOLD_NAME = "tb-scaffold.json"
 SEQUENCES_NAME = "sequences.json"
-SCENARIOS_NAME = "power-scenarios.json"
 
 # (filename, schema, the merged-dict key it lands under; None = merged at the top level)
 FILES = (
     (SCAFFOLD_NAME, "tb-scaffold.schema.json", None),
     (SEQUENCES_NAME, "sequences.schema.json", "sequences"),
-    (SCENARIOS_NAME, "power-scenarios.schema.json", "power_scenarios"),
 )
 
 
@@ -60,10 +51,9 @@ def read_validated(path: Path, schema_name: str):
 
 
 def load_plan(workdir) -> dict:
-    """Read + schema-validate all three sidecars and merge them into one dict.
+    """Read and validate the scaffold and sequences, then merge them for checks.
 
-    `tb-scaffold.json` permits additional top-level properties, so a `sequences` or
-    `power_scenarios` key left behind in it
+    `tb-scaffold.json` permits additional top-level properties, so a `sequences` key
     would validate and then be silently replaced by the merge. That is the one way this split
     can regress into two homes, so it is rejected by name.
     """
@@ -71,11 +61,10 @@ def load_plan(workdir) -> dict:
     for name, schema_name, key in FILES:
         doc = read_validated(Path(workdir) / name, schema_name)
         if key is None:
-            stray = [k for k in ("sequences", "power_scenarios") if k in doc]
-            if stray:
+            if "sequences" in doc:
                 raise PlanError(
-                    f"{name} carries {stray} — those live in {SEQUENCES_NAME} / "
-                    f"{SCENARIOS_NAME}. Remove them from {name}."
+                    f"{name} carries sequences — those live in {SEQUENCES_NAME}. "
+                    f"Remove them from {name}."
                 )
             merged.update(doc)
         else:

@@ -23,8 +23,8 @@ claude --plugin-dir /path/to/veripower
 ```
 
 Start a fresh session with the plugin enabled and ask it to list the VeriPower
-skills. With reviewed requirements at `{module_dir}/intent/brainstorm.md`, run
-`veripower:design-flow` for the module's absolute path. If requirements need
+skills. With reviewed requirements at `{workspace_dir}/intent/brainstorm.md`, run
+`veripower:design-flow` for the workspace's absolute path. If requirements need
 discussion, use `veripower:brainstorm` in a separate session first.
 
 Task preparation and continuation are covered in the [User Guide](../docs/USER-MANUAL.md).

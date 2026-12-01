@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -10,9 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import facts  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
-
-# Stage proofs in forward priority order.
-STAGE_PROOFS = [r for r in rules.FORWARD_PRIORITY if rules.RULES[r].proof]
+import workflow  # noqa: E402
 
 
 def active_diagnoses(events: list[dict], rule: str, outcome: dict) -> list[dict]:
@@ -33,7 +30,7 @@ def active_diagnoses(events: list[dict], rule: str, outcome: dict) -> list[dict]
 
 
 def resolve_repair_owners(
-    module: str, events: list[dict], rule: str, failure_index: int, outcome: dict
+    workspace: str, events: list[dict], rule: str, failure_index: int, outcome: dict
 ) -> dict:
     """Resolve repair owners from diagnoses, the stage's result, then its diagnostic rule.
 
@@ -70,7 +67,7 @@ def resolve_repair_owners(
             "unroutable": [],
         }
     declared_owner = facts.declared_fix_owner(
-        module, rule
+        workspace, rule
     )  # source 2: the failing stage's own envelope
     if declared_owner:
         return {
@@ -94,34 +91,32 @@ def resolve_repair_owners(
 
 
 def repair_started(events: list[dict], since: int, owner: str) -> bool:
-    """A later owner dispatch answers an attribution unless its outcome is blocked."""
+    """Check owner dispatches after attribution using each run's latest collection."""
+    completions = {
+        (event["rule"], event["run"]): event
+        for event in events
+        if event["type"] == "outcome"
+    }
     for index, event in enumerate(events):
         if index <= since or event["type"] != "dispatch" or event["rule"] != owner:
             continue
-        completion = next(
-            (
-                outcome
-                for outcome in events[index + 1 :]
-                if outcome["type"] == "outcome"
-                and outcome["rule"] == owner
-                and outcome["run"] == event["run"]
-            ),
-            None,
-        )
+        completion = completions.get((owner, event["run"]))
         if completion is None or completion["verdict"] != "blocked":
             return True
     return False
 
 
-def failures(module: str, events: list[dict]) -> list[dict]:
-    """List the latest failed stage outcomes and their repair owners, in forward priority order."""
+def failures(workspace: str, events: list[dict]) -> list[dict]:
+    """List unresolved failed assessments; blocked attempts do not replace them."""
     out = []
-    for rule in rules.FORWARD_PRIORITY:
+    for rule in rules.stages():
         latest_failure = next(
             (
                 (index, event)
                 for index, event in reversed(list(enumerate(events)))
-                if event["type"] == "outcome" and event["rule"] == rule
+                if event["type"] == "outcome"
+                and event["rule"] == rule
+                and event["verdict"] != "blocked"
             ),
             None,
         )
@@ -133,7 +128,9 @@ def failures(module: str, events: list[dict]) -> list[dict]:
                 "rule": rule,
                 "run": outcome["run"],
                 "idx": outcome_index,
-                **resolve_repair_owners(module, events, rule, outcome_index, outcome),
+                **resolve_repair_owners(
+                    workspace, events, rule, outcome_index, outcome
+                ),
             }
         )
     return out
@@ -182,7 +179,7 @@ def dependencies_ready(rule_name: str, pending: set[str], inflight: list[dict]) 
 
     An in-flight producer or consumer blocks the rule. A producer that is only a
     candidate blocks proof-producing work; diagnostics can analyze a past run."""
-    closure = rules.input_closure(rule_name)
+    closure = workflow.closure({rule_name}) - {rule_name}
     running = {execution["rule"] for execution in inflight}
     if any(stage_name in closure for stage_name in running):
         return False
@@ -196,7 +193,7 @@ def dependencies_ready(rule_name: str, pending: set[str], inflight: list[dict]) 
 
 
 def held_by_advisory(
-    module: str,
+    workspace: str,
     events: list[dict],
     rule: str,
     coming: set[str],
@@ -206,39 +203,13 @@ def held_by_advisory(
     coming = coming | {execution["rule"] for execution in inflight}
     for predecessor in rules.ADVISORY_ORDER.get(rule, ()):
         if predecessor in coming and not facts.proof_valid(
-            module, events, rules.RULES[predecessor].proof
+            workspace, events, rules.RULES[predecessor].proof
         ):
             return True
     return False
 
 
-def forward_work(module: str, events: list[dict], required: set[str]) -> set[str]:
-    """Expand invalid required proofs with producers needed to make their inputs available."""
-    work = {
-        stage_name
-        for stage_name in required
-        if not facts.proof_valid(module, events, stage_name)
-    }
-    frontier = set(work)
-    while frontier:
-        next_frontier = set()
-        for rule in frontier:
-            if facts.rule_available(module, events, rule):
-                continue
-            for producer in rules.input_producers(rule):
-                producer_rule = rules.RULES[producer]
-                needs = (
-                    producer_rule.proof
-                    and not facts.proof_valid(module, events, producer_rule.proof)
-                ) or not facts.rule_available(module, events, producer)
-                if needs and producer not in work:
-                    work.add(producer)
-                    next_frontier.add(producer)
-        frontier = next_frontier
-    return work
-
-
-def ready_to_reap(module, events, inflight, wake):
+def ready_to_reap(workspace, events, inflight, wake):
     """Select a run with a result, or the exited executor identified by --wake."""
     if wake and ":" in wake:
         stage_name, unused, run_number = wake.partition(":")
@@ -251,7 +222,7 @@ def ready_to_reap(module, events, inflight, wake):
         execution
         for execution in inflight
         if (
-            Path(module)
+            Path(workspace)
             / (facts.run_workdir(events, execution["rule"], execution["run"]) or "")
             / "result.json"
         ).is_file()
@@ -268,8 +239,19 @@ def ready_to_reap(module, events, inflight, wake):
     return {"action": "REAP", "rule": ready[0]["rule"], "run": ready[0]["run"]}
 
 
-def ready_stages(module, events, inflight, repair, owed_rules, work):
-    """Order currently startable rules by repair, execution mode and forward priority."""
+def ready_stages(workspace, events, inflight, repair, required):
+    """Build and order runnable work from required conclusions and repair duties."""
+    work = {
+        stage_name
+        for stage_name in required
+        if not facts.proof_valid(workspace, events, stage_name)
+    }
+    owed_rules = {
+        failure["rule"]
+        for owner, failures in repair.items()
+        for failure in failures
+        if failure["rule"] != owner
+    }
     pool = (
         (work | set(repair))
         - owed_rules
@@ -280,8 +262,8 @@ def ready_stages(module, events, inflight, repair, owed_rules, work):
     startable = [
         stage_name
         for stage_name in pool
-        if facts.rule_available(module, events, stage_name)
-        and not held_by_advisory(module, events, stage_name, pool, inflight)
+        if facts.rule_available(workspace, events, stage_name)
+        and not held_by_advisory(workspace, events, stage_name, pool, inflight)
     ]
     pending = {execution["rule"] for execution in inflight} | set(startable)
     available_stages = [
@@ -304,7 +286,7 @@ def ready_stages(module, events, inflight, repair, owed_rules, work):
     )
 
 
-def dispatch_action(module, rule, repair):
+def dispatch_action(rule, repair):
     """The DISPATCH, carrying every failure this round is answerable for."""
     action = {
         "action": "DISPATCH",
@@ -323,25 +305,17 @@ def dispatch_action(module, rule, repair):
         # only the diagnostic, which needs the run it must open.
         if "sim_run" in rules.RULES[rule].params:
             action["params"] = {"sim_run": group[0]["run"]}
-    arguments = ["dispatch", "--module", module, "--rule", rule]
-    for failed_rule, failed_run in action.get("caused_by", []):
-        arguments += ["--caused-by", f"{failed_rule}:{failed_run}"]
-    if action.get("diagnosis_refs"):
-        arguments += ["--diagnosis-refs", ",".join(action["diagnosis_refs"])]
-    if action.get("params"):
-        arguments += ["--params", json.dumps(action["params"], sort_keys=True)]
-    action["dispatch_args"] = arguments
     return action
 
 
-def settle(module, events, inflight, required, closing):
+def settle(workspace, events, inflight, required, closing):
     """Return YIELD, DONE or the remaining blocker when no rule can start."""
     if inflight:
         return {"action": "YIELD", "in_flight": facts.in_flight(events)}
-    if all(facts.proof_valid(module, events, p) for p in required):
+    if all(facts.proof_valid(workspace, events, p) for p in required):
         if closing:
             # Closing also checks signoff readiness.
-            reason = facts.signoff_gate(module, events)
+            reason = facts.signoff_gate(workspace, events)
             if reason is not None:
                 return {"action": "ESCALATE", "reason": reason}
             # "go stamp" is where the authorized decision is made; hand them the proposition, not just
@@ -357,20 +331,25 @@ def settle(module, events, inflight, required, closing):
 
 
 def decide(
-    module: str,
+    workspace: str,
     *,
     wake: str | None = None,
     closing: bool = False,
 ) -> dict:
     """Four steps, first one that can act wins."""
-    events = store.read_events(module)
+    events = store.read_events(workspace)
     inflight = facts.in_flight(events)
 
-    reap = ready_to_reap(module, events, inflight, wake)
+    reap = ready_to_reap(workspace, events, inflight, wake)
     if reap:
         return reap
 
-    failed_stages = failures(module, events)
+    if workflow.selection(events) is None:
+        return {
+            "action": "ESCALATE",
+            "reason": "no stage configuration: use apply --config <file>",
+        }
+    failed_stages = failures(workspace, events)
     unclear = [failure for failure in failed_stages if not failure["owners"]]
     if unclear:
         # Clarify unresolved attribution before scheduling repairs.
@@ -381,22 +360,15 @@ def decide(
     repair: dict[str, list[dict]] = {}
     for failure in pending_repairs:
         repair.setdefault(failure["owner"], []).append(failure)
-    # Wait for upstream repairs before re-verifying, but allow a stage to repair itself.
-    owed_rules = {
-        failure["rule"]
-        for failure in pending_repairs
-        if failure["owner"] != failure["rule"]
-    }
-    required = set(STAGE_PROOFS)
+    required = facts.required_stages(workspace, events)
     candidates = ready_stages(
-        module,
+        workspace,
         events,
         inflight,
         repair,
-        owed_rules,
-        forward_work(module, events, required),
+        required,
     )
     if candidates:
-        return dispatch_action(module, candidates[0], repair)
+        return dispatch_action(candidates[0], repair)
 
-    return settle(module, events, inflight, required, closing)
+    return settle(workspace, events, inflight, required, closing)

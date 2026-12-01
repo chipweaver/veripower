@@ -21,6 +21,14 @@ python -m pytest tests/unit/ tests/contracts/
 pre-commit run --all-files
 ```
 
+Stage composition is exercised by `unit/test_workflow.py` through the shipped
+engine, stage schemas and publisher, including real CLI subprocesses. Existing
+full-pipeline scenarios explicitly select all stages through `workflow_helpers.py`;
+the production engine has no implicit full-flow configuration.
+
+`unit/test_model_observations.py` checks completion from successful kernel replies,
+including repeated queries, evidence reuse and redispatch.
+
 Native Codex runtime checks are opt-in:
 
 ```bash

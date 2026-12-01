@@ -4,8 +4,8 @@
 
 This guide is for engineers using a coding agent for chip front-end development.
 It covers preparing a task, running the flow, reviewing results and continuing
-after changes or interruptions. In the prompts below, replace `{module_dir}`
-with the absolute path to your module workspace: the
+after changes or interruptions. In the prompts below, replace `{workspace_dir}`
+with the absolute path to your engineering workspace: the
 directory containing its requirements, generated artifacts and run history.
 
 ## 1. Prepare the environment
@@ -28,16 +28,16 @@ available to the agent. From a source checkout, install them with:
 python3 -m pip install -r requirements.txt
 ```
 
-The supplied full flow uses Synopsys SpyGlass, VCS with UVM, Verdi waveform tools,
-Design Compiler and PrimeTime for timing and power analysis. Provide the tools,
-licenses and cell libraries, and make their configuration available in the
-environment used to launch the agent harness. See
+The supplied stages use Synopsys SpyGlass, VCS with UVM, Verdi waveform tools,
+Design Compiler and PrimeTime for timing and power analysis. Prepare the tools,
+licenses and cell libraries needed by your delivery and its prerequisites, with
+their configuration available in the environment used to launch the agent harness. See
 [EDA Tool Environment](eda-env.md) for the required settings and tool-specific
 troubleshooting.
 
 To check readiness, use a separate session and ask:
 
-> Run the env-precheck skill for all stages of the VeriPower flow.
+> Run the env-precheck skill for functional verification and synthesis, including their prerequisites.
 
 The check probes tool availability and runs small license and execution checks.
 It reports which stages can run and what needs attention. Resolve missing
@@ -46,11 +46,11 @@ while configuring the tools.
 
 ## 2. Define the task
 
-Choose a module workspace and put the original requirements and reference
-material under `intent/`:
+Choose an engineering workspace and provide the original requirements and references.
+You can ask the agent to organize them in the following layout, or prepare the files yourself:
 
 ```text
-module_dir/
+workspace_dir/
 └── intent/
     ├── brainstorm.md
     └── ...                 Reference models, register maps or other reference materials
@@ -72,35 +72,68 @@ material rather than relying on a link to an external file.
 If you need help establishing the requirements, use the `brainstorm` skill in a
 separate session:
 
-> Run the brainstorm skill for {module_dir}. Use the supplied requirements and references to establish the design task.
+> Run the brainstorm skill for {workspace_dir}. Use the supplied requirements and references to establish the design task.
 
 Review the resulting `intent/brainstorm.md` and its referenced material before
 starting the flow. An existing suitable specification can be used directly;
 `brainstorm` is one way to prepare it. Existing RTL and tests can be supplied as
 references, but placing them in the workspace does not register completed stages.
 
+Choose what you want this task to deliver. You can describe the goal to the agent
+or provide a declaration such as:
+
+```yaml
+workspace: ./projects/fifo
+targets:
+  - simulation
+  - synthesis
+```
+
+`workspace` identifies the engineering directory. You can choose a new location
+or use an existing project with its materials, results and history. Relative
+paths are resolved from the declaration's directory. Changing this value selects
+a different directory; moving a project requires moving its files.
+
+`targets` names the stage conclusions you need; the available names and their
+deliverables are listed in the [stage table](#4-review-and-save-results). The
+engine determines the execution order and includes prerequisite work and checks.
+For example, synthesis requires lint/CDC as well as specification and RTL.
+The original requirements continue to govern the engineering work.
+
+The declaration's filename is your choice. Ask the agent to use your file, or
+let it create and submit one from your request. Goals are saved in the workspace;
+edits to the declaration take effect when the agent submits it again. Keep the
+current goals until the delivery is complete, then select the next delivery as
+described in [continuing a project](#5-continue-or-revise-a-project).
+
+State which engineering decisions you reserve and whether the task needs a
+recorded acceptance. The agent proceeds within your authorization and asks for
+information or decisions it needs from you. The harness controls tool execution
+permissions.
+
 ## 3. Run and follow the work
 
 Start a new session with VeriPower enabled and ask:
 
-> Run the design-flow skill for {module_dir}.
+> Run the design-flow skill for {workspace_dir}, using the original requirements and references I provided. Complete functional verification and synthesis for this task.
 
-The agent develops the specification and RTL, plans and implements verification,
-and coordinates tool analyses and rework. State any decisions you reserve and
-whether the task requires a recorded acceptance. The agent can proceed within your
-existing authorization and brings back questions that need your input. Tool
-execution remains subject to the agent harness's permissions.
+If you prepared a declaration, include its path and ask the agent to use it.
 
 To check progress, ask:
 
-> Report the current status of {module_dir}, including unfinished work, failed checks and any decision needed from me.
+> Report the current status of {workspace_dir}, including unfinished work, failed checks and any decision needed from me.
 
-The status view uses these labels:
+When reviewing progress, distinguish your selected targets from the work needed
+to establish them. The latter includes prerequisites and can also include repairs
+or reassessment after artifact changes. The status view lists all registered
+stages, so a stage marked `missing` outside the required work is not a task blocker.
+
+The stage labels mean:
 
 | Status | Meaning and next step |
 |---|---|
-| `missing` | No result has been collected yet; the flow schedules the required work. |
-| `in-flight` | A dispatched run has not been collected. The agent confirms executor exit before collecting its result. |
+| `missing` | No result has been collected yet. The agent arranges the work if this stage is required. |
+| `in-flight` | Work has been dispatched and its result has not yet been collected. |
 | `valid` | The latest result passes and still matches the recorded files. |
 | `stale` | A recorded input or output changed after a pass; the affected work needs reassessment. |
 | `failed` | The latest stage assessment failed; the agent investigates the cause and arranges repair. |
@@ -116,22 +149,23 @@ requirements clarification and let the agent investigate and repair it.
 You can review published results as work progresses. Ask for a summary tied to
 the original requirements:
 
-> Summarize the results for {module_dir} against the original requirements. Include the verdict and technical evidence for each requirement, measurement conditions, unresolved findings and any requirements that need assessment outside the flow.
+> Summarize the results for {workspace_dir} against the original requirements. Include the verdict and technical evidence for each requirement, measurement conditions, unresolved findings and any requirements that need assessment outside the flow.
 
-Start with the files below. Directories are relative to `{module_dir}`; filenames
-are relative to the directory in their row. Each stage's `result.json` records
-its verdict and the artifacts actually published.
+Review the stages involved in your delivery using the table below. Its stage
+identifiers are also the available values for `targets`. Directories are relative
+to `{workspace_dir}`; filenames are relative to the directory in their row.
+Each stage's `result.json` records its verdict and the artifacts actually published.
 
-| Review area | Directory | Files to start with |
+| Stage and review area | Directory | Files to start with |
 |---|---|---|
-| Design description and requirements ledger | `Design/specification/` | `design.md`, `requirements.json` |
-| Verification planning | `Verification/simulation-plan/` | `verification-plan.md` |
-| RTL implementation | `Design/rtl-design/` | `src/`, `rtl-files.json` |
-| Functional simulation | `Verification/simulation/` | `case-results-summary.md`, `structural-coverage.json`, `check-review.md` |
-| Lint / CDC | `Design/lint-cdc/` | `lint-report.txt`, `cdc-report.txt` |
-| Logic synthesis | `Design/synthesis/` | `out/`, `reports/` |
-| Timing analysis | `Design/timing-analysis/` | `timing-report.txt` |
-| Power analysis | `Verification/power-analysis/` | `analysis.md`, `reports_ptpx/` |
+| `specification` — Design description and requirements ledger | `Design/specification/` | `design.md`, `requirements.json` |
+| `simulation-plan` — Verification planning | `Verification/simulation-plan/` | `verification-plan.md` |
+| `rtl-design` — RTL implementation | `Design/rtl-design/` | `src/`, `rtl-files.json` |
+| `simulation` — Functional simulation | `Verification/simulation/` | `case-results-summary.md`, `structural-coverage.json`, `check-review.md` |
+| `lint-cdc` — Lint / CDC | `Design/lint-cdc/` | `lint-report.txt`, `cdc-report.txt` |
+| `synthesis` — Logic synthesis | `Design/synthesis/` | `out/`, `reports/` |
+| `timing-analysis` — Timing analysis | `Design/timing-analysis/` | `timing-report.txt` |
+| `power-analysis` — Power analysis | `Verification/power-analysis/` | `analysis.md`, `reports_ptpx/` |
 
 Use the requirement identifiers in the ledger to trace design decisions,
 testpoints and stage verdicts back to the original requirements. Check that
@@ -147,13 +181,13 @@ requirements have not been omitted or weakened. Then check the following:
 
 ### Completion and acceptance
 
-The flow completes when every required stage has a passing result applicable to
-the current artifacts and all dispatched runs have been collected. Ask the agent
-to explain any remaining limits in its delivery summary.
+The delivery is complete when every required stage has a passing result
+applicable to the current artifacts and all dispatched runs have been collected.
+Ask the agent to summarize which requirements have been assessed and which need
+later work.
 
-When the task calls for an acceptance record, ask the agent to review the current
-conclusions and confirm that the required stages' published files are covered by
-their latest output records. It then records the authorized acceptance through
+When the task calls for an acceptance record, ask the agent to review the
+conclusions and corresponding deliverables, then record the authorized decision through
 `signoff`. If you have reserved that decision, the agent presents the evidence
 and waits for your confirmation. The acceptance record is tied to that evidence;
 new stage conclusions need a new acceptance when that is in scope.
@@ -166,18 +200,27 @@ netlist and reports can be used outside VeriPower with their required files,
 libraries and environment settings.
 
 To preserve a project you can resume, wait for active work to end and save an
-independent copy of the entire module directory, including `events.jsonl`, the
+independent copy of the entire engineering workspace, including `events.jsonl`, the
 published results and `runs/`. Retain the tool and library configuration too.
 Published and run files can share content through hard links, so the archive
 must be independent of the working copy.
 
-## 5. Revise or resume a project
+## 5. Continue or revise a project
+
+### Select the next delivery
+
+Once the current delivery is complete, you can continue in the same workspace:
+
+> Continue timing analysis in the same workspace.
+
+The agent updates the declaration's `targets` and submits it again, reusing
+applicable specification, RTL, lint/CDC and synthesis results.
 
 ### Change the design or verification
 
 Describe the intended change and what must remain true. For example:
 
-> Diagnose and resolve this timing issue in {module_dir}, then run the affected checks. Preserve the required functionality and interfaces.
+> Diagnose and resolve this timing issue in {workspace_dir}, then run the affected checks. Preserve the required functionality and interfaces.
 
 If you made edits yourself, identify the files and keep the changes in version
 control. Ask the flow to reassess them and state which edits must be preserved.
@@ -194,20 +237,18 @@ the original requirements in `intent/brainstorm.md` and any affected references.
 `intent/` is kept read-only by the flow. Ask the agent to restore write access
 for the files and directories being revised. You can use `brainstorm` again in
 a separate session to resolve the change, with the existing document as input.
-Review the revised requirements, then resume `design-flow`. Changes to the
-original requirements or reference contents cause reassessment across the flow.
+Review the revised requirements, then resume `design-flow` so the agent can
+reassess the required work against the updated materials.
 
 ### Continue after an interruption
 
-Keep the module workspace and open a new session with VeriPower enabled:
+Keep the engineering workspace and open a new session with VeriPower enabled:
 
-> Continue the design flow for {module_dir}. Check any outstanding executors before collecting results, then resume the unfinished work.
+> Continue the design flow for {workspace_dir} with its saved goals. Report progress and resume the unfinished work.
 
-The agent checks the project history and current files, establishes whether
-previously started work is still running, and collects finished runs before
-continuing. Missing or unusable results are handled as `blocked`.
-Previously passing results remain reusable when their recorded inputs and outputs
-still match.
+The agent resumes from the saved goals, project history and current files,
+reconciles outstanding work and reuses passing results whose recorded inputs and
+outputs still match. Reopening a session does not require a new target selection.
 
 For the method and coordination mechanisms behind these operations, see
 [Architecture](ARCHITECTURE.md).

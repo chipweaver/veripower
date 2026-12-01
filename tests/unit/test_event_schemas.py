@@ -11,10 +11,11 @@ EXPECTED = {
     "outcome",
     "diagnosis",
     "signoff",
+    "workflow",
 }
 
 
-def test_exactly_four_event_schemas():
+def test_event_schemas_cover_the_written_record_types():
     got = {p.stem.replace(".schema", "") for p in SCHEMA_DIR.glob("*.schema.json")}
     assert got == EXPECTED
 

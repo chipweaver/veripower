@@ -24,8 +24,8 @@ dsh web
 [native SDK guide](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/sdk/server/README.md).
 
 In the chosen profile, ask the agent to list VeriPower skills. With reviewed
-requirements at `{module_dir}/intent/brainstorm.md`, run `design-flow` for the
-module's absolute path. If requirements need discussion, use `brainstorm` in a
+requirements at `{workspace_dir}/intent/brainstorm.md`, run `design-flow` for the
+workspace's absolute path. If requirements need discussion, use `brainstorm` in a
 separate session first. See the [User Guide](../docs/USER-MANUAL.md) for the task
 workflow and the [EDA environment guide](../docs/eda-env.md) for execution prerequisites.
 

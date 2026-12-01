@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
         ("simulation", "sim", {"phase": "fail"}),
         ("synthesis", "synthesis", {"rows": [], "declared": []}),
         ("timing-analysis", "timing", {"rows": [], "declared": []}),
-        ("power-analysis", "power", {"plan": None, "rows": [], "declared": []}),
+        ("power-analysis", "power", {"rows": [], "declared": []}),
         ("simulation-triage", "simtriage", {}),
     ],
 )

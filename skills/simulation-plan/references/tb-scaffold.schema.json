@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veripower.local/skills/simulation-plan/tb-scaffold.schema.json",
   "title": "Functional testbench plan",
-  "description": "Functional testbench plan. Simulation derives ports and clocks from specification; sequences and power scenario identifiers live in separate sidecars. check-scaffold validates structure, references and check coverage.",
+  "description": "Functional testbench plan. Simulation derives ports and clocks from specification; sequences live in their own sidecar. check-scaffold validates structure, references and check coverage.",
   "type": "object",
   "required": [
     "module",

@@ -2,6 +2,9 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+from workflow_helpers import configure_all, decide_all
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "framework" / "scripts"))
 import facts  # noqa: E402
@@ -11,6 +14,48 @@ import schedule  # noqa: E402
 import store  # noqa: E402
 
 TS = "2026-07-10T00:00:00.000000Z"
+
+
+@pytest.mark.parametrize(
+    "collections,expected",
+    [
+        ([], True),
+        (["blocked"], False),
+        (["blocked", "pass"], True),
+        (["blocked", "fail"], True),
+        (["pass", "blocked"], False),
+        (["fail", "blocked"], False),
+        (["pass", "blocked", "pass"], True),
+        (["blocked", "blocked"], False),
+    ],
+)
+def test_repair_started_uses_the_latest_collection(collections, expected):
+    events = [{"type": "dispatch", "rule": "rtl-design", "run": 1}]
+    events.extend(
+        {"type": "outcome", "rule": "rtl-design", "run": 1, "verdict": verdict}
+        for verdict in collections
+    )
+    assert schedule.repair_started(events, -1, "rtl-design") is expected
+
+
+def test_repair_started_keeps_runs_and_attribution_time_separate():
+    events = [
+        {"type": "dispatch", "rule": "rtl-design", "run": 1},
+        {"type": "outcome", "rule": "rtl-design", "run": 1, "verdict": "pass"},
+        {"type": "dispatch", "rule": "rtl-design", "run": 2},
+        {"type": "outcome", "rule": "rtl-design", "run": 2, "verdict": "blocked"},
+    ]
+    assert schedule.repair_started(events, -1, "rtl-design")
+    assert not schedule.repair_started(events, 1, "rtl-design")
+    events.extend(
+        [
+            {"type": "outcome", "rule": "lint-cdc", "run": 2, "verdict": "pass"},
+            {"type": "outcome", "rule": "rtl-design", "run": 1, "verdict": "pass"},
+        ]
+    )
+    assert not schedule.repair_started(events, 1, "rtl-design")
+    events.append({"type": "dispatch", "rule": "rtl-design", "run": 3})
+    assert schedule.repair_started(events, 1, "rtl-design")
 
 
 def write_file(module, rel, text):
@@ -67,7 +112,7 @@ def turn(module, limit=6):
     answer — a cheap `task` sorting ahead of it does not mean the repair was skipped."""
     out = []
     for run in range(1, limit + 1):
-        a = schedule.decide(module)
+        a = decide_all(module)
         if a["action"] != "DISPATCH":
             break
         out.append(a["rule"])
@@ -78,7 +123,7 @@ def turn(module, limit=6):
 def test_cold_start_dispatches_specification(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "specification"
     assert a["execution"] == "main-thread"
 
@@ -89,16 +134,16 @@ def test_missing_intent_document_escalates_by_name(tmp_path, monkeypatch):
     # stage `missing`), so the escalation is where a human learns which file to put there.
     monkeypatch.chdir(tmp_path)
     (tmp_path / "m").mkdir()
-    bare = schedule.decide("m")
+    bare = decide_all("m")
     (tmp_path / "m" / "intent" / "refs").mkdir(
         parents=True
     )  # delivery, no entry document
-    doc_missing = schedule.decide("m")
+    doc_missing = decide_all("m")
     for a in (bare, doc_missing):
         assert a["action"] == "ESCALATE"
         assert rules.INTENT_DOC in a["reason"], a
     write_file("m", "intent/brainstorm.md", "b1")
-    assert schedule.decide("m")["action"] == "DISPATCH"
+    assert decide_all("m")["action"] == "DISPATCH"
 
 
 def test_wake_reap(tmp_path, monkeypatch):
@@ -112,11 +157,11 @@ def test_wake_reap(tmp_path, monkeypatch):
     )
     # workdir result.json present -> REAP even without wake (收口 branch)
     mk("m", workdir("specification", 1) + "/result.json", "{}")
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "REAP" and a["rule"] == "specification" and a["run"] == 1
     # --wake names the same run the ready scan would have found on its own; the flag earns
     # its keep only on the branch below, where there is no result.json to scan for.
-    assert schedule.decide("m", wake="specification:1") == a
+    assert decide_all("m", wake="specification:1") == a
 
 
 def test_wake_reaps_a_run_whose_executor_wrote_nothing(tmp_path, monkeypatch):
@@ -126,8 +171,8 @@ def test_wake_reaps_a_run_whose_executor_wrote_nothing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
     dispatch("m", "specification", 1, {"intent": fp("m", "intent")})
-    assert schedule.decide("m")["action"] == "YIELD"
-    a = schedule.decide("m", wake="specification:1")
+    assert decide_all("m")["action"] == "YIELD"
+    a = decide_all("m", wake="specification:1")
     assert a["action"] == "REAP" and a["rule"] == "specification" and a["run"] == 1
 
 
@@ -144,7 +189,7 @@ def test_a_landed_result_is_reaped_not_yielded_over(tmp_path, monkeypatch):
     dispatch("m", "simulation-plan", 1, recorded_inputs("m", "simulation-plan"))
     rj = Path("m") / workdir("simulation-plan", 1) / "result.json"
     mk("m", workdir("simulation-plan", 1) + "/result.json", "{}")
-    assert schedule.decide("m") == {
+    assert decide_all("m") == {
         "action": "REAP",
         "rule": "simulation-plan",
         "run": 1,
@@ -152,7 +197,7 @@ def test_a_landed_result_is_reaped_not_yielded_over(tmp_path, monkeypatch):
     # take the envelope away and the same two runs YIELD instead — carrying coordinates and
     # nothing else, because "has it finished" is exactly what the branch above already used up.
     rj.unlink()
-    assert schedule.decide("m") == {
+    assert decide_all("m") == {
         "action": "YIELD",
         "in_flight": [
             {"rule": "lint-cdc", "run": 1},
@@ -165,7 +210,7 @@ def test_in_flight_no_result_yields(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
     dispatch("m", "specification", 1, {"intent": "sha256:x"})
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "YIELD"
     assert a["in_flight"] == [{"rule": "specification", "run": 1}]
 
@@ -187,7 +232,7 @@ def test_fresh_failure_with_routable_triage_dispatches_fix_owner(tmp_path, monke
         },
         TS,
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "rtl-design"
     # The triage analysis reaches the fix owner as the per-run envelope named in
     # caused_by, not as a copied hint: coordinates in, kernel resolves them to paths.
@@ -226,7 +271,7 @@ def test_one_failure_with_two_root_causes_reaches_both_owners(tmp_path, monkeypa
 
     opened, runs = {}, {}
     for i in range(4):
-        a = schedule.decide("m")
+        a = decide_all("m")
         if a["action"] != "DISPATCH":
             break
         opened[a["rule"]] = a
@@ -256,14 +301,14 @@ def test_local_repair_waits_for_its_upstream_repair(tmp_path, monkeypatch):
     sim_fail("m", run=1)
     diagnosis("m", "d-local", 1, "simulation")
     diagnosis("m", "d-rtl", 1, "rtl-design")
-    action = schedule.decide("m")
+    action = decide_all("m")
     assert action["action"] == "DISPATCH" and action["rule"] == "rtl-design"
     valid("m", "rtl-design", 2)
-    action = schedule.decide("m")
+    action = decide_all("m")
     # Independent lint may start first; no upstream repair remains before simulation.
     if action["rule"] == "lint-cdc":
         dispatch("m", "lint-cdc", 1, {})
-        action = schedule.decide("m")
+        action = decide_all("m")
     assert action["action"] == "DISPATCH" and action["rule"] == "simulation"
     assert action["diagnosis_refs"] == ["d-local"]
 
@@ -289,7 +334,7 @@ def test_an_unsure_second_opinion_makes_the_whole_failure_unclear(
         },
         TS,
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "ESCALATE"
     # Both are named: the routable half is held with the unsure one rather than dispatched,
     # and the human it is held for is the only one who will see it — the orchestrator carries
@@ -320,11 +365,12 @@ def test_dispatch_args_carry_every_channel_the_action_names(tmp_path, monkeypatc
             },
             TS,
         )
-    a = schedule.decide("m")
+    configure_all("m")
+    a = kernel.cmd_decide("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "rtl-design"
     assert a["dispatch_args"] == [
         "dispatch",
-        "--module",
+        "--workspace",
         "m",
         "--rule",
         "rtl-design",
@@ -344,7 +390,8 @@ def test_dispatch_args_carry_declared_params(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     valid_chain_through_simulation("m")
     sim_fail("m", 3)
-    a = schedule.decide("m")
+    configure_all("m")
+    a = kernel.cmd_decide("m")
     assert a["rule"] == "simulation-triage"
     assert a["dispatch_args"][-2:] == ["--params", '{"sim_run": 3}']
 
@@ -361,7 +408,7 @@ def test_decision_diagnosis_can_route_a_local_repair(tmp_path, monkeypatch):
         "m", "d0", "simulation", 1, "simulation", "simulation", "op", "TB syntax", None
     )
     assert result["ok"]
-    action = schedule.decide("m")
+    action = decide_all("m")
     assert action["action"] == "DISPATCH"
     assert action["rule"] == "simulation"
     assert action["caused_by"] == [["simulation", 1]]
@@ -386,11 +433,11 @@ def test_fresh_failure_self_pointing_escalates(tmp_path, monkeypatch):
         },
         TS,
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "ESCALATE"
     assert a["candidates"][0]["diagnosis"] == "d1"
     # and it stays escalated (no triage re-dispatch loop) on the next call
-    assert schedule.decide("m")["action"] == "ESCALATE"
+    assert decide_all("m")["action"] == "ESCALATE"
 
 
 def test_repair_after_fix_lands_redispatches_failed_rule_not_fix_owner(
@@ -423,7 +470,7 @@ def test_blocked_goes_forward_no_escalate(tmp_path, monkeypatch):
     write_file("m", "intent/brainstorm.md", "b1")
     dispatch("m", "specification", 1, {"intent": fp("m", "intent")})
     outcome("m", "specification", 1, "blocked", {}, [], reason="crash")
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "specification"
 
 
@@ -440,7 +487,7 @@ def test_fresh_selfdescribing_failure_dispatches_the_owner_its_envelope_named(
     fail("m", "lint-cdc", 1, owner=None)  # the envelope names nobody
     # nobody named and no diagnostic declared for this rule -> ESCALATE
     # (proves the branch genuinely reads the file, not a vacuous pass)
-    pre = schedule.decide("m")
+    pre = decide_all("m")
     assert pre["action"] == "ESCALATE"
     assert pre["reason"] == "lint-cdc: envelope named no fix_owner"
     mk(
@@ -455,7 +502,7 @@ def test_fresh_selfdescribing_failure_dispatches_the_owner_its_envelope_named(
             }
         ),
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "rtl-design"
     assert a["caused_by"] == [["lint-cdc", 1]]
 
@@ -479,7 +526,7 @@ def test_fresh_failure_naming_itself_dispatches_repair(tmp_path, monkeypatch):
             }
         ),
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH"
     assert a["rule"] == "lint-cdc"
     assert a["caused_by"] == [["lint-cdc", 1]]
@@ -506,7 +553,7 @@ def test_fresh_failure_naming_outside_its_closure_escalates(tmp_path, monkeypatc
             }
         ),
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "ESCALATE"
     assert "neither itself nor an input producer" in a["reason"]
 
@@ -520,7 +567,7 @@ def test_fresh_rtldesign_spec_locus_dispatches_specification(tmp_path, monkeypat
     valid("m", "specification", 1)
     fail("m", "rtl-design", 1, owner=None)  # the envelope names nobody
     # nobody named and no diagnostic declared for this rule -> ESCALATE
-    pre = schedule.decide("m")
+    pre = decide_all("m")
     assert pre["action"] == "ESCALATE"
     assert pre["reason"] == "rtl-design: envelope named no fix_owner"
     mk(
@@ -535,7 +582,7 @@ def test_fresh_rtldesign_spec_locus_dispatches_specification(tmp_path, monkeypat
             }
         ),
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "specification"
     assert a["caused_by"] == [["rtl-design", 1]]
 
@@ -567,7 +614,7 @@ def test_advisory_releases_once_its_predecessor_has_spoken(tmp_path, monkeypatch
     monkeypatch.chdir(tmp_path)
     timing_fail_over_stale_synthesis("m")
     valid("m", "lint-cdc", 1)  # it ran and passed
-    d = schedule.decide("m")
+    d = decide_all("m")
     assert d["action"] == "DISPATCH" and d["rule"] == "synthesis"
 
 
@@ -583,7 +630,7 @@ def test_advisory_predecessor_is_scheduled_rather_than_waited_on(tmp_path, monke
     mk("m", "Design/lint-cdc/lint-report.txt", "drift")  # lint-cdc proof now invalid
     ev = store.read_events("m")
     assert not facts.proof_valid("m", ev, "lint-cdc")
-    d = schedule.decide("m")
+    d = decide_all("m")
     assert d["action"] == "DISPATCH" and d["rule"] == "lint-cdc"
 
 
@@ -601,10 +648,10 @@ def test_advisory_orders_two_stages_that_failed_together(tmp_path, monkeypatch):
     valid(
         "m", "rtl-design", 2, tag="fix"
     )  # one fix answers both; the owner has had its turn
-    d = schedule.decide("m")
+    d = decide_all("m")
     assert d["action"] == "DISPATCH" and d["rule"] == "lint-cdc"
     valid("m", "lint-cdc", 2)
-    assert schedule.decide("m")["rule"] == "synthesis"
+    assert decide_all("m")["rule"] == "synthesis"
 
 
 def test_co_failing_rules_reverify_in_parallel(tmp_path, monkeypatch):
@@ -622,14 +669,14 @@ def test_co_failing_rules_reverify_in_parallel(tmp_path, monkeypatch):
             f"{rule}/result.json",
             '{"stage_specific": {"fix_owner": "rtl-design"}}',
         )
-    fix = schedule.decide("m")  # step 1 merges both failures into ONE fix
+    fix = decide_all("m")  # step 1 merges both failures into ONE fix
     assert fix["rule"] == "rtl-design"
     assert sorted(fix["caused_by"]) == [["lint-cdc", 1], ["simulation", 1]]
     valid("m", "rtl-design", 2, tag="fix")  # the fix lands; both fails go stale
-    first = schedule.decide("m")
+    first = decide_all("m")
     assert first["action"] == "DISPATCH"
     dispatch("m", first["rule"], 2, recorded_inputs("m", first["rule"]))
-    second = schedule.decide("m")  # the other one, WITHOUT waiting for the first
+    second = decide_all("m")  # the other one, WITHOUT waiting for the first
     assert second["action"] == "DISPATCH"
     assert {first["rule"], second["rule"]} == {"lint-cdc", "simulation"}
 
@@ -650,7 +697,7 @@ def test_goal_widens_once_nothing_is_failing(tmp_path, monkeypatch):
     )
     seen = []
     for unused in range(12):
-        a = schedule.decide("m")
+        a = decide_all("m")
         if a["action"] != "DISPATCH":
             break
         seen.append(a["rule"])
@@ -677,7 +724,7 @@ def test_signoff_all_valid_done(tmp_path, monkeypatch):
     # All eight stage conclusions are current and the delivery can be accepted.
     monkeypatch.chdir(tmp_path)
     build_all_valid("m", 1)
-    assert schedule.decide("m", closing=True)["action"] == "DONE"
+    assert decide_all("m", closing=True)["action"] == "DONE"
 
 
 def test_closing_changes_what_done_means_not_which_proofs(tmp_path, monkeypatch):
@@ -687,8 +734,8 @@ def test_closing_changes_what_done_means_not_which_proofs(tmp_path, monkeypatch)
     monkeypatch.chdir(tmp_path)
     build_all_valid("m", 1)
     mk("m", "Design/specification/unrecorded.md", "not delivered")
-    assert schedule.decide("m")["action"] == "DONE"
-    assert schedule.decide("m", closing=True)["action"] == "ESCALATE"
+    assert decide_all("m")["action"] == "DONE"
+    assert decide_all("m", closing=True)["action"] == "ESCALATE"
 
 
 # --- scheduler invariants ---
@@ -698,7 +745,7 @@ def test_decide_is_pure_same_disk_same_ledger_same_action(tmp_path, monkeypatch)
     # decide 纯函数性 — same disk + ledger + args -> byte-identical action dict.
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    assert schedule.decide("m") == schedule.decide("m")
+    assert decide_all("m") == decide_all("m")
 
 
 def test_advisory_edge_never_enters_freshness(tmp_path, monkeypatch):
@@ -733,7 +780,7 @@ def test_two_hop_upstream_invalidity_does_not_discard_the_failure(
     fail("m", "timing-analysis", 1, owner=None)
     fails = schedule.failures("m", store.read_events("m"))
     assert [(f["rule"], f["owners"]) for f in fails] == [("timing-analysis", [])]
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "ESCALATE" and "named no fix_owner" in a["reason"]
 
 
@@ -752,7 +799,7 @@ def test_repair_rebuild_chain_dispatches_producer_first(tmp_path, monkeypatch):
         "m", "Design/synthesis/reports/qor.rpt", "changed measurement"
     )  # synthesis proof invalid, inputs still valid
     fail("m", "timing-analysis", 1, owner="synthesis")
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "synthesis"
 
 
@@ -773,7 +820,7 @@ def test_decision_supersede_restores_auto_rebuild(tmp_path, monkeypatch):
         },
         TS,
     )
-    assert schedule.decide("m")["action"] == "ESCALATE"  # 没点出可派的人 -> 叫人
+    assert decide_all("m")["action"] == "ESCALATE"  # 没点出可派的人 -> 叫人
     store.append_event(
         "m",
         {
@@ -788,7 +835,7 @@ def test_decision_supersede_restores_auto_rebuild(tmp_path, monkeypatch):
         },
         TS,
     )
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "rtl-design"
     assert a["diagnosis_refs"] == ["d2"] and a["caused_by"] == [["simulation", 1]]
 
@@ -813,7 +860,7 @@ def test_new_outcome_deactivates_old_diagnosis(tmp_path, monkeypatch):
         TS,
     )
     sim_fail("m", 2)  # simulation re-runs, NEW fail outcome
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "simulation-triage"
 
 
@@ -836,7 +883,7 @@ def test_triage_blocked_redispatches_no_livelock(tmp_path, monkeypatch):
         TS,
     )
     outcome("m", "simulation-triage", 1, "blocked", {}, [], reason="missing")
-    a = schedule.decide("m")
+    a = decide_all("m")
     assert a["action"] == "DISPATCH" and a["rule"] == "simulation-triage"
 
 
@@ -862,7 +909,6 @@ OUTPUTS = {
         "Verification/simulation-plan/verification-plan.md",
         "Verification/simulation-plan/tb-scaffold.json",
         "Verification/simulation-plan/sequences.json",
-        "Verification/simulation-plan/power-scenarios.json",
     ],
     "rtl-design": [
         "Design/rtl-design/src",
@@ -891,7 +937,11 @@ OUTPUTS = {
         "Verification/simulation/tb/uvm/agent.sv",
         "Verification/simulation/tests/testlist.json",
     ],
-    "power-analysis": ["Verification/power-analysis/reports_ptpx/run1/power_hier.rpt"],
+    "power-analysis": [
+        "Verification/power-analysis/power-scenarios.json",
+        "Verification/power-analysis/analysis.md",
+        "Verification/power-analysis/reports_ptpx/run1/power_hier.rpt",
+    ],
 }
 
 
@@ -1029,6 +1079,7 @@ def invalidate_proof(module, rule):
 def build_all_valid(module, run, *, include=None):
     """Dispatch+pass every rule in `include` (default all 8), FORWARD order so each
     rule's upstream outputs already exist on disk when its inputs are recorded."""
+    configure_all(module)
     mk(module, "intent/brainstorm.md", "b1")
     include = include if include is not None else rules.FORWARD_PRIORITY
     for rule in rules.FORWARD_PRIORITY:
@@ -1042,7 +1093,7 @@ def test_decide_repair_survives_triage_fail_outcome(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     build_all_valid("m", 1)
     outcome("m", "simulation-triage", 1, "fail", {}, [])
-    a = schedule.decide("m")  # must not raise ValueError
+    a = decide_all("m")  # must not raise ValueError
     assert a["action"] == "DONE"
     assert a.get("rule") != "simulation-triage"
 
@@ -1055,7 +1106,7 @@ def test_unregistered_rule_in_flight_is_not_reapable_forever(tmp_path, monkeypat
     build_all_valid("m", 1)
     dispatch("m", "not-a-rule", 1, {})  # never reaped
     assert facts.in_flight(store.read_events("m")) == []
-    assert schedule.decide("m")["action"] == "DONE"
+    assert decide_all("m")["action"] == "DONE"
 
 
 def test_fresh_fail_fix_owner_in_flight_yields(tmp_path, monkeypatch):
@@ -1077,7 +1128,7 @@ def test_fresh_fail_fix_owner_in_flight_yields(tmp_path, monkeypatch):
         TS,
     )
     dispatch("m", "rtl-design", 2, {})  # fix_owner already in flight
-    assert schedule.decide("m")["action"] == "YIELD"
+    assert decide_all("m")["action"] == "YIELD"
 
 
 def test_sim_fail_triage_in_flight_is_not_dispatched_twice(tmp_path, monkeypatch):
@@ -1100,7 +1151,7 @@ def test_option_c_defers_producer_with_inflight_consumer(tmp_path, monkeypatch):
     valid("m", "rtl-design", 1)
     mk("m", "Design/rtl-design/semantic-review/child.md", "drift")  # rtl proof invalid
     dispatch("m", "lint-cdc", 1, {})  # in-flight consumer of Design/rtl-design/*.v
-    d = schedule.decide("m")
+    d = decide_all("m")
     assert not (d["action"] == "DISPATCH" and d["rule"] == "rtl-design")
     assert d["action"] in ("YIELD", "DISPATCH")  # YIELD, or a different safe candidate
 
@@ -1127,7 +1178,7 @@ def test_option_c_defers_fix_owner_rebuild_step1(tmp_path, monkeypatch):
     dispatch(
         "m", "lint-cdc", 1, {}
     )  # in-flight consumer of rtl-design, NOT the fix_owner
-    d = schedule.decide("m")
+    d = decide_all("m")
     assert not (d["action"] == "DISPATCH" and d["rule"] == "rtl-design")
     assert d["action"] in ("YIELD", "DISPATCH")  # YIELD, or a different safe candidate
 
@@ -1187,12 +1238,12 @@ def all_valid(module):
     assert facts.signoff_gate(module, store.read_events(module)) is None
 
 
-def test_basis_covers_every_proof_in_forward_order(tmp_path, monkeypatch):
+def test_basis_covers_every_proof_in_registry_order(tmp_path, monkeypatch):
     # A signoff record whose row order varied by hash seed would not be a record.
     monkeypatch.chdir(tmp_path)
     all_valid("m")
     basis = facts.signoff_basis(store.read_events("m"))
-    assert [b["proof"] for b in basis] == list(rules.FORWARD_PRIORITY)
+    assert [b["proof"] for b in basis] == rules.stages()
 
 
 def test_basis_names_the_input_set_each_verdict_was_about(tmp_path, monkeypatch):
@@ -1211,7 +1262,7 @@ def test_basis_names_the_input_set_each_verdict_was_about(tmp_path, monkeypatch)
 def test_decide_signoff_done_carries_the_basis(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     all_valid("m")
-    a = schedule.decide("m", closing=True)
+    a = decide_all("m", closing=True)
     assert a["action"] == "DONE"
     assert [b["proof"] for b in a["basis"]] == list(rules.FORWARD_PRIORITY)
 
@@ -1221,5 +1272,5 @@ def test_decide_signoff_escalate_carries_no_basis(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     build_all_valid("m", 1)
     mk("m", "Design/specification/unrecorded.md", "not delivered")
-    a = schedule.decide("m", closing=True)
+    a = decide_all("m", closing=True)
     assert a["action"] == "ESCALATE" and "basis" not in a

@@ -63,6 +63,7 @@ STAGE_SPECIFIC = {
     "specification": {"top_module": "top"},
     "simulation-plan": {},
     "rtl-design": {},
+    "lint-cdc": {"violations": [], "requirements": []},
     "synthesis": {"requirements": []},
     "simulation": {},
     "power-analysis": {
@@ -91,7 +92,6 @@ STAGE_FILES = {
         "verification-plan.md": "plan v1",
         "tb-scaffold.json": "{}",
         "sequences.json": "[]",
-        "power-scenarios.json": "[]",
     },
     "rtl-design": {
         "src/top.v": "module top; endmodule",
@@ -103,6 +103,10 @@ STAGE_FILES = {
         "out/top_syn.sdc": "# sdc",
         "out/top_syn.sdf": "# sdf",
         "reports/qor.rpt": "qor",
+    },
+    "lint-cdc": {
+        "lint-report.txt": "clean",
+        "cdc-report.txt": "clean",
     },
     "simulation": {
         "case-results-summary.md": "all pass",
@@ -127,7 +131,7 @@ def dispatch_write_reap(tree_root, module, rule, files):
     d = run_json(
         tree_root,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         rule,
@@ -146,7 +150,7 @@ def dispatch_write_reap(tree_root, module, rule, files):
     }
     write_file(tree_root, module, f"{workdir}/result.json", json.dumps(result))
     return run_json(
-        tree_root, "reap", "--module", module, "--rule", rule, "--run", str(d["run"])
+        tree_root, "reap", "--workspace", module, "--rule", rule, "--run", str(d["run"])
     )
 
 
@@ -164,7 +168,7 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
     d1 = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "rtl-design",
@@ -192,7 +196,7 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
     r1 = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "rtl-design",
@@ -210,7 +214,7 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
     d2 = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "rtl-design",
@@ -229,18 +233,11 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
 def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     module = "m"
     write_file(tmp_path, module, "intent/brainstorm.md", "b1")
-    # Power consumes the plan meaning and identifiers, independently of functional sequences.
+    # Functional planning is upstream of the reusable verification environment.
     simplan_files = {
         "verification-plan.md": "plan v1",
         "tb-scaffold.json": "{}",
         "sequences.json": json.dumps([{"name": "idle_seq", "agent": "cpu"}]),
-        "power-scenarios.json": json.dumps(
-            [
-                {
-                    "id": "S1",
-                }
-            ]
-        ),
     }
     # seed synthesis (netlist) + simulation (tb_env) + simulation-plan
     # (scaffold) + spec (ppa) canonical, each through a real dispatch+reap
@@ -248,6 +245,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
         ("specification", STAGE_FILES["specification"]),
         ("simulation-plan", simplan_files),
         ("rtl-design", STAGE_FILES["rtl-design"]),
+        ("lint-cdc", STAGE_FILES["lint-cdc"]),
         ("synthesis", STAGE_FILES["synthesis"]),
         ("simulation", STAGE_FILES["simulation"]),
     ):
@@ -259,7 +257,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     d = run_json(
         tmp_path,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "power-analysis",
@@ -270,9 +268,9 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     base = str((tmp_path / module).resolve())
     assert table["netlist"] == base + "/Design/synthesis"
     assert table["tb_env"] == base + "/Verification/simulation"
-    assert table["plan"] == base + "/Verification/simulation-plan"
+    assert "plan" not in table
     assert table["requirements"] == base + "/Design/specification"
-    for key in ("netlist", "tb_env", "plan", "requirements"):
+    for key in ("netlist", "tb_env", "requirements"):
         assert Path(table[key]).is_absolute()
 
     # EXECUTE: the real power bootstrap script, reading the kernel-injected
@@ -321,7 +319,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     r = run_json(
         tmp_path,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "power-analysis",
@@ -338,7 +336,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     assert (canonical / "reports_ptpx" / "run1" / "power_hier.rpt").is_file()
 
     again = run_json(
-        tmp_path, "dispatch", "--module", module, "--rule", "power-analysis"
+        tmp_path, "dispatch", "--workspace", module, "--rule", "power-analysis"
     )
     carried = tmp_path / module / again["workdir"]
     for rel, content in authored.items():
@@ -356,7 +354,7 @@ def test_relocation_invariance_consumer_reanchors(tmp_path):
     tree_a = tmp_path / "a"
     tree_a.mkdir()
     write_file(tree_a, module, "intent/brainstorm.md", "b1")
-    for rule in ("specification", "rtl-design"):
+    for rule in ("specification", "rtl-design", "lint-cdc"):
         outcome = dispatch_write_reap(tree_a, module, rule, STAGE_FILES[rule])
         assert outcome["ok"] is True and outcome["verdict"] == "pass", outcome
 
@@ -364,7 +362,7 @@ def test_relocation_invariance_consumer_reanchors(tmp_path):
     d_a = run_json(
         tree_a,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "synthesis",
@@ -405,7 +403,7 @@ def test_relocation_invariance_consumer_reanchors(tmp_path):
     reap_a = run_json(
         tree_a,
         "reap",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "synthesis",
@@ -424,7 +422,7 @@ def test_relocation_invariance_consumer_reanchors(tmp_path):
     d_b = run_json(
         tree_b,
         "dispatch",
-        "--module",
+        "--workspace",
         module,
         "--rule",
         "synthesis",

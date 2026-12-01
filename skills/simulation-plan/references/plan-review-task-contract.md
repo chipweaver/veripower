@@ -6,8 +6,7 @@ further work.
 
 Check whether the testpoints cover required behavior and meaningful failure cases, and whether the
 proposed checks can establish their expected outcomes. Assess skipped or narrowed checks against
-their supporting evidence. Review power workloads, operating states and measurement intervals
-against the questions and budgets they are meant to address.
+their supporting evidence.
 
 The scaffold validator checks structure and references. This review assesses adequacy; it does not
 implement the TB or run downstream tools. If another stage's defect prevents a sound plan, report

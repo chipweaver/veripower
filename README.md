@@ -45,15 +45,15 @@ through continuing feedback and coordinated revisions under shared requirements.
   change-impact analysis to identify the task responsible for a repair and assess
   its effects on other requirements and artifact consistency. The responsible
   task performs the revision in coordination with affected work.
+- **Composable stages.** Choose the stage conclusions your task needs. The engine
+  includes prerequisite work and engineering checks, reuses passing results that
+  still apply, and tracks artifact changes to identify work needing reassessment.
 
-The workflow engine connects these activities across iterations. **It coordinates
-execution through artifact dependencies and links checking conclusions to
-artifact versions, identifying work that needs reassessment while retaining
-passing results that still apply.** Artifacts and run records persist in the
-module workspace, allowing development to continue across sessions.
+Artifacts and run records stay in the engineering workspace so you can resume
+across sessions and, after completing a delivery, select new goals in the same project.
 
-**Deliverables include specifications, RTL, UVM testbenches, constraints,
-synthesized netlists, and verification and analysis reports.**
+**Depending on the selected goals, deliverables include specifications, RTL,
+UVM testbenches, constraints, synthesized netlists, and verification and analysis reports.**
 
 ## Requirements
 
@@ -64,8 +64,9 @@ The agent's execution environment needs:
   Design Compiler and PrimeTime, with the corresponding licenses and cell
   libraries.** See [EDA Tool Environment](docs/eda-env.md) for configuration.
 
-You can check tool availability and license readiness with the `env-precheck`
-skill in a separate session before starting development.
+The EDA tools you need depend on the stages and prerequisites involved in your
+task. Use the `env-precheck` skill in a separate session to check tool availability
+and license readiness before starting the affected work.
 
 ## Quickstart
 
@@ -76,20 +77,38 @@ skill in a separate session before starting development.
    Start a session and ask the agent to list the VeriPower skills to confirm
    that the plugin loaded.
 
-2. **Prepare the original requirements** at `{module_dir}/intent/brainstorm.md`
-   and copy referenced material into `{module_dir}/intent/`. Replace
-   `{module_dir}` with the absolute path to your module workspace.
+2. **Provide the original requirements and references, and choose an engineering workspace.**
+   Ask the agent to organize the materials under `{workspace_dir}/intent/`, or prepare
+   `intent/brainstorm.md` and its references yourself. Replace `{workspace_dir}` with
+   the absolute path to your engineering workspace.
    An existing suitable specification can be used directly. If the requirements
    need discussion, use the `brainstorm` skill in a separate session and review
    the resulting document before starting the flow.
 
 3. **Start a new session with VeriPower enabled and ask:**
 
-    > Run the design-flow skill for {module_dir}.
+    > Run the design-flow skill for {workspace_dir}, using the original requirements and references I provided. Complete functional verification and synthesis for this task.
+
+The agent can create a declaration from your request, or use one you provide:
+
+```yaml
+workspace: /path/to/workspace
+targets:
+  - simulation
+  - synthesis
+```
+
+Here, `workspace` locates the project and `targets` names the required stage
+conclusions. The engine adds the prerequisite work and checks. Configuration
+details are covered in the [User Guide](docs/USER-MANUAL.md).
+
+Once that delivery is complete, you can ask:
+
+> Continue timing analysis in the same workspace.
 
 The agent proceeds within your authorization and brings back questions that need
 your input. Published artifacts are under `Design/` and `Verification/` in the
-module workspace.
+engineering workspace.
 
 ## Documentation
 

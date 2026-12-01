@@ -17,8 +17,8 @@ or the project plugin for a session, as described in the
 [native plugin guide](https://opencode.ai/v2/docs/plugins).
 
 In a session where the plugin has loaded, ask the agent to list VeriPower skills.
-With reviewed requirements at `{module_dir}/intent/brainstorm.md`, run `design-flow`
-for the module's absolute path. Use `brainstorm` in a separate session first when
+With reviewed requirements at `{workspace_dir}/intent/brainstorm.md`, run `design-flow`
+for the workspace's absolute path. Use `brainstorm` in a separate session first when
 requirements need discussion.
 
 See the [User Guide](../docs/USER-MANUAL.md) for task preparation and continuation,

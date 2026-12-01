@@ -17,7 +17,6 @@ def enumerate_artifacts(workdir) -> list:
         "verification-plan.md",
         "tb-scaffold.json",
         "sequences.json",
-        "power-scenarios.json",
     ]
     reviews = ["plan-review"] if (workdir / "plan-review").is_dir() else []
     return [{"path": p} for p in fixed + reviews if (workdir / p).exists()]

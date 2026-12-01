@@ -2,7 +2,6 @@
 """Command-line operations for the power stage."""
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
@@ -68,15 +67,11 @@ def main(argv: list[str] | None = None) -> int:
 
             return bootstrap.run(args.workdir, top=args.top)
         elif args.cmd == "finalize":
-            inputs = json.loads((Path(args.workdir) / "dispatch.json").read_text())[
-                "inputs"
-            ]
             (Path(args.workdir) / "result.json").unlink(missing_ok=True)
             from power import requirements, result
 
             return result.finalize(
                 args.workdir,
-                inputs["plan"],
                 requirements.load_requirements(args.workdir),
                 requirements.parse_declared(args.requirements),
                 args.fix_owner,

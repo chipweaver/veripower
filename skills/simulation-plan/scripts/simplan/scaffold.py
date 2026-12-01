@@ -135,33 +135,8 @@ def verdict(plan_dir, spec_workdir) -> list:
     return (
         semantic_errors(plan)
         or boundary_errors(plan, spec_workdir)
-        or scenario_errors(plan, spec_workdir)
         or coverage_errors(plan, check_hints)
     )
-
-
-def scenario_errors(scaffold: dict, spec_workdir) -> list:
-    """Every power scenario a requirements.json bound names must be one this plan defines.
-
-    The engineer's power bound may name the scenario it applies to; power-analysis compares
-    against that scenario's measurement, seven stages from here. Catching the missing scenario
-    here, where the scenarios are authored, is the difference between a plan round and a whole
-    pipeline round."""
-    try:
-        rows = json.loads(
-            (Path(spec_workdir) / "requirements.json").read_text(encoding="utf-8")
-        )
-    except (OSError, json.JSONDecodeError) as e:
-        return [f"requirements.json unreadable: {e}"]
-    defined = {ps.get("id") for ps in scaffold.get("power_scenarios", [])}
-    return [
-        f"requirements.json {r['id']} bounds power in scenario {r['target']['scenario']!r}, "
-        f"which power-scenarios.json does not define (defined: {sorted(d for d in defined if d)})."
-        for r in rows
-        if r.get("judge") == "power-analysis"
-        and "scenario" in (r.get("target") or {})
-        and r["target"]["scenario"] not in defined
-    ]
 
 
 def boundary_errors(scaffold: dict, spec_workdir) -> list:

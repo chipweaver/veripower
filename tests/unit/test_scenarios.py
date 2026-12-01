@@ -26,6 +26,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
+from workflow_helpers import decide_all
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "framework" / "scripts"))
 import facts  # noqa: E402
@@ -60,7 +63,6 @@ OUTPUTS = {
         "Verification/simulation-plan/verification-plan.md",
         "Verification/simulation-plan/tb-scaffold.json",
         "Verification/simulation-plan/sequences.json",
-        "Verification/simulation-plan/power-scenarios.json",
     ],
     "rtl-design": [
         "Design/rtl-design/src",
@@ -85,6 +87,8 @@ OUTPUTS = {
         "Verification/simulation/filelist.f",
     ],
     "power-analysis": [
+        "Verification/power-analysis/power-scenarios.json",
+        "Verification/power-analysis/analysis.md",
         "Verification/power-analysis/reports_ptpx/S1/power_hier.rpt",
     ],
 }
@@ -254,15 +258,19 @@ def test_step1_scaffold_fix_keeps_upstream_proofs_valid(tmp_path, monkeypatch):
     assert not facts.proof_valid(m, evs, "simulation")
 
 
-def test_plan_sidecars_invalidate_only_their_own_consumer(tmp_path, monkeypatch):
-    """The reason the plan's machine half is three files and not one.
-
-    simulation reads tb-scaffold.json + sequences.json; power-analysis reads
-    sequences.json + power-scenarios.json. A scenario-only edit must not cost a full
-    compile + smoke + regress + coverage that cannot even observe it, and a testpoint-only
-    edit must not cost a GLS + PT-PX run. Only sequences.json, which both genuinely read,
-    invalidates both.
-    """
+@pytest.mark.parametrize(
+    "owner,artifact,expected",
+    [
+        ("simulation-plan", "tb-scaffold.json", (False, True)),
+        ("simulation-plan", "sequences.json", (False, True)),
+        ("simulation-plan", "verification-plan.md", (False, True)),
+        ("power-analysis", "power-scenarios.json", (True, False)),
+        ("power-analysis", "analysis.md", (True, False)),
+    ],
+)
+def test_plan_and_power_artifacts_invalidate_their_actual_consumers(
+    tmp_path, monkeypatch, owner, artifact, expected
+):
     monkeypatch.chdir(tmp_path)
     m = "granularity"
     mk(m, "intent/brainstorm.md", "b1")
@@ -275,24 +283,15 @@ def test_plan_sidecars_invalidate_only_their_own_consumer(tmp_path, monkeypatch)
         "power-analysis",
     ):
         valid(m, rule, 1)
-    base = "Verification/simulation-plan"
-
-    def _flip(sidecar, content):
-        mk(m, f"{base}/{sidecar}", content)
-        evs = store.read_events(m)
-        return facts.proof_valid(m, evs, "simulation"), facts.proof_valid(
-            m, evs, "power-analysis"
-        )
-
     evs = store.read_events(m)
-    assert facts.proof_valid(m, evs, "simulation")  # baseline: both start valid
+    assert facts.proof_valid(m, evs, "simulation")
     assert facts.proof_valid(m, evs, "power-analysis")
-
-    assert _flip("power-scenarios.json", "[1]") == (True, False)
-    valid(m, "power-analysis", 2)  # re-establish before the next probe
-    assert _flip("tb-scaffold.json", "{}") == (False, True)
-    valid(m, "simulation", 2)
-    assert _flip("sequences.json", "[2]") == (False, False)
+    relative = "/".join((*rules.RULES[owner].workdir_root, artifact))
+    mk(m, relative, "changed")
+    assert (
+        facts.proof_valid(m, evs, "simulation"),
+        facts.proof_valid(m, evs, "power-analysis"),
+    ) == expected
 
 
 # ── Step 2 ──────────────────────────────────────────────────────────────────────
@@ -342,7 +341,7 @@ def test_step2_repair_direct_hash_invariance_triage_handoff(tmp_path, monkeypatc
     # fresh sim fail + reliable triage diagnosis -> DISPATCH the fix owner rtl-design.
     evs = store.read_events(m)
     d1_id = [e for e in evs if e["type"] == "diagnosis"][-1]["id"]
-    a = schedule.decide(m)
+    a = decide_all(m)
     assert a["action"] == "DISPATCH" and a["rule"] == "rtl-design"
     assert a["diagnosis_refs"] == [d1_id]
     assert a["caused_by"] == [["simulation", 1]]
@@ -401,7 +400,7 @@ def test_step2_repair_direct_hash_invariance_triage_handoff(tmp_path, monkeypatc
     assert not facts.proof_valid(m, store.read_events(m), "lint-cdc")  # lint IS stale
     opened = []
     while len(opened) < 2:
-        a = schedule.decide(m)
+        a = decide_all(m)
         assert a["action"] == "DISPATCH", a
         opened.append(a["rule"])
         assert kernel.cmd_dispatch(m, a["rule"], None)["ok"]
@@ -429,7 +428,7 @@ def test_step2b_minimal_edit_on_directiveless_forward(tmp_path, monkeypatch):
     assert not facts.proof_valid(m, store.read_events(m), "specification")
 
     # forward re-dispatch with NO directive.
-    a = schedule.decide(m)
+    a = decide_all(m)
     assert a["action"] == "DISPATCH" and a["rule"] == "specification"
     assert "caused_by" not in a  # a forward dispatch answers no failure
 
@@ -510,7 +509,7 @@ def test_step3_supersede_is_auditable(tmp_path, monkeypatch):
     assert not any(d["id"] == "d1" for d in active)
 
     # rtl-design re-dispatched on the surviving diagnosis.
-    a = schedule.decide(m)
+    a = decide_all(m)
     assert a["action"] == "DISPATCH" and a["rule"] == "rtl-design"
     assert a["diagnosis_refs"] == ["d2"]
 
@@ -554,10 +553,10 @@ def test_step4_multihop_synthesis_first_then_timing(tmp_path, monkeypatch):
 
     # the round rebuilds the producer (synthesis) — not timing, never ESCALATE. lint-cdc goes
     # first: the RTL edit staled it too, and synthesis's advisory edge waits on it.
-    a = schedule.decide(m)
+    a = decide_all(m)
     assert a["action"] == "DISPATCH" and a["rule"] == "lint-cdc"
     valid(m, "lint-cdc", 2)
-    a = schedule.decide(m)
+    a = decide_all(m)
     assert a["action"] == "DISPATCH" and a["rule"] == "synthesis"
 
     # synthesis rebuilds -> _syn.v drifts -> timing's OWN recorded input now mismatches, and
@@ -570,7 +569,7 @@ def test_step4_multihop_synthesis_first_then_timing(tmp_path, monkeypatch):
     assert not timing_owed(m)
 
     # timing re-verifies LAST.
-    b = schedule.decide(m)
+    b = decide_all(m)
     assert b["action"] == "DISPATCH" and b["rule"] == "timing-analysis"
 
 

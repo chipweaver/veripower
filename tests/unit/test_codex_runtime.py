@@ -289,7 +289,7 @@ def test_host_prompt_policy_is_respected(tmp_path, decision):
     [
         ("signoff", None, True),
         ("signoff --help", None, True),
-        ("signoff --module M --help", None, True),
+        ("signoff --workspace M --help", None, True),
         ("signoff", "forbidden", False),
         ("signoff", "prompt", False),
     ],

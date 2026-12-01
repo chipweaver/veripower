@@ -1,13 +1,13 @@
 ---
 name: design-flow
-description: Use when progressing IC design through stages, checking module status, or routing rework decisions; not for single-stage execution or artifact authoring.
+description: Use when progressing IC design through stages, checking workspace status, or routing rework decisions; not for single-stage execution or artifact authoring.
 ---
 
 # Design Flow
 
-Coordinate module stages, rework and delivery through
+Coordinate engineering stages, rework and delivery through
 `python3 <skill>/../../framework/scripts/kernel.py`, written `kernel.py` below.
-`<skill>` is this skill's directory; `{module}` contains `events.jsonl`,
+`<skill>` is this skill's directory; `{workspace}` contains `events.jsonl`,
 `intent/brainstorm.md` and the stage trees.
 
 The kernel owns events and scheduling. Stage executors own their workdir artifacts and close
@@ -15,16 +15,24 @@ through the stage CLI, whether running in this conversation or in a subagent. Wh
 use the kernel rather than editing events or stage results directly. Inspect source when needed
 to understand an operation.
 
-Use `kernel.py status --module {module}` to check current status. Command arguments are available
+Use `kernel.py status --workspace {workspace}` to check current status. Command arguments are available
 through `kernel.py <command> --help`.
 
 ## Run the work
+
+Use or create a YAML declaration with `workspace` and `targets` for the task,
+and submit it with `kernel.py apply --config <file>`. `targets` lists required
+stage conclusions; the engine supplies prerequisites and reuses valid evidence.
+Use the returned absolute workspace for subsequent commands.
+
+Keep the task's targets until completion. Resume existing work from the saved
+selection; after completion, apply new targets to continue in the same workspace.
 
 Run the kernel loop:
 
 ```text
 loop:
-  a = kernel.py decide --module {module} [--wake <rule>:<run>] [--closing]
+  a = kernel.py decide --workspace {workspace} [--wake <rule>:<run>] [--closing]
   execute(a)  # actions below; launching a background executor does not wait for it
   if a.action == DONE: finish
 ```
@@ -35,7 +43,7 @@ the workdir and identifies the executor; it does not start that executor.
 | `execution` | Start the work |
 |---|---|
 | `main-thread` | Invoke the returned skill in this conversation, acting as that stage's executor. |
-| `task` | Render [the stage prompt](../../framework/references/prompts/stage-subagent.md.tpl) with the module, rule, skill and workdir from dispatch; launch an independent background executor with that prompt through the host adapter. |
+| `task` | Render [the stage prompt](../../framework/references/prompts/stage-subagent.md.tpl) with the accepted workspace and returned rule, skill and workdir; launch an independent background executor with that prompt through the host adapter. |
 
 Skill names are bare stage names. The host adapter supplies native skill loading and delegation.
 
@@ -44,7 +52,7 @@ Confirm executor exit through the host before waking or reaping its run; a resul
 does not establish exit. Once it exits, pass `--wake <rule>:<run>` to `decide`, including when it
 left no result. Carry out the returned action:
 
-- `REAP`: run `kernel.py reap --module {module} --rule <rule> --run <run>`, then query again.
+- `REAP`: run `kernel.py reap --workspace {workspace} --rule <rule> --run <run>`, then query again.
   Reap uses that run's result; an absent result is handled as an incomplete execution.
 - `YIELD`: report the running work and wait for an executor completion before resuming.
 - `ESCALATE`: address the reported blocker under the authorization below, then query `decide`
@@ -63,7 +71,7 @@ A refusal remains binding. Host execution permission is separate from decision a
 For `diagnose` and `signoff`, `--provenance` identifies the decision maker and authorization;
 `--reason` gives the engineering grounds.
 
-For artifact changes, `kernel.py consequences --module {module} --paths <path…>` shows which
+For artifact changes, `kernel.py consequences --workspace {workspace} --paths <path…>` shows which
 valid proofs the change would invalidate.
 
 ## Completion and acceptance
@@ -77,7 +85,7 @@ conclusions and delivered artifacts. Present the returned basis, follow the auth
 and record acceptance with:
 
 ```bash
-kernel.py signoff --module {module} --provenance "<decision maker and authorization>" \
+kernel.py signoff --workspace {workspace} --provenance "<decision maker and authorization>" \
   --reason "<basis for accepting this delivery>"
 ```
 

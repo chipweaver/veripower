@@ -2,7 +2,7 @@
 
 Rules:
   - The `{var}` placeholders appearing in SKILL.md ⊆ canonical 2:
-    `{workdir}` / `{module}`. Everything else a round is about reaches the
+    `{workdir}` / `{workspace}`. Everything else a round is about reaches the
     skill through `{workdir}/dispatch.json`, which the kernel writes — so a
     new per-dispatch fact is a key in that file, never a new placeholder.
   - SKILL.md must not hardcode `asic/<M>` / `asic/<module>` / `runs/<N>`
@@ -21,7 +21,7 @@ from skills_source import PLUGIN_ROOT, SKILL_DIRS
 
 CANONICAL_VARS: set[str] = {
     "workdir",
-    "module",
+    "workspace",
 }
 
 # Hardcoded path patterns (must not appear in SKILL.md).

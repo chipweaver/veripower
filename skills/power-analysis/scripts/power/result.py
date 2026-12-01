@@ -186,14 +186,14 @@ VCS_VER_RE = re.compile(r"\b([A-Z]-\d{4}\.\d{2}(?:-SP\d+)?(?:_Full64)?)\b")
 POWER_SUM_TOLERANCE_MW = 1e-6
 
 
-def run(plan_path, workdir, target_rows) -> tuple[int, dict]:
+def run(workdir, target_rows) -> tuple[int, dict]:
     """Assemble + judge. Returns (rc, payload): rc 0 = parsed+judged (incl a missed bound), non-zero =
     deterministic data failure (FAIL=<token> on stderr). The payload is returned on BOTH paths —
     finalize folds it either way — and never written to a sidecar, because result.json
     already carries every field of it. Never writes result.json."""
     workdir = Path(workdir)
 
-    scenarios = load(plan_path)
+    scenarios = load(workdir)
 
     failures: list[dict] = []
     saif_artifacts: list[dict] = []
@@ -468,7 +468,7 @@ def enumerate_artifacts(workdir: Path) -> list[dict]:
     ]
 
 
-def finalize(workdir, plan, rows, declared, fix_owner=None, fail_reason=None) -> int:
+def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
     """Assess the stage and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None:
@@ -507,7 +507,7 @@ def finalize(workdir, plan, rows, declared, fix_owner=None, fail_reason=None) ->
                 stage_specific=stage_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
-        exit_code, data = run(plan, workdir, [r for r in rows if "target" in r])
+        exit_code, data = run(workdir, [r for r in rows if "target" in r])
         stage_specific = {
             key: data[key]
             for key in (
