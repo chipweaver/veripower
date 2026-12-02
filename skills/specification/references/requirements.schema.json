@@ -39,7 +39,7 @@
           "none",
           "unassignable"
         ],
-        "description": "Who establishes this entry: a stage, a decision under the actual authorization (human), or an explicit responsibility outside this workflow (outside). none records context without a separate verification obligation. unassignable records unresolved treatment or necessary basis, explained in note, and prevents successful specification closure. Lack of an automatic parser does not by itself put an obligation outside; stages can judge other evidence."
+        "description": "Who establishes this entry: a task, a decision under the actual authorization (human), or an explicit responsibility outside this workflow (outside). none records context without a separate verification obligation. unassignable records unresolved treatment or necessary basis, explained in note, and prevents successful specification closure. Lack of an automatic parser does not by itself put an obligation outside; tasks can judge other evidence."
       },
       "target": {
         "type": "object",
@@ -49,12 +49,12 @@
           "value"
         ],
         "additionalProperties": false,
-        "description": "A numerical bound in a dimension and unit supported by the judging stage. The computed verdict covers that quantity and measurement scope only; other independent obligations require their own judgment. Non-target obligations are judged from evidence by the responsible reader.",
+        "description": "A numerical bound in a dimension and unit supported by the judging task. The computed verdict covers that quantity and measurement scope only; other independent obligations require their own judgment. Non-target obligations are judged from evidence by the responsible reader.",
         "properties": {
           "dim": {
             "type": "string",
             "minLength": 1,
-            "description": "Measurement dimension supported by the selected stage; that stage validates and interprets it."
+            "description": "Measurement dimension supported by the selected task; that task validates and interprets it."
           },
           "op": {
             "type": "string",

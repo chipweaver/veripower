@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-STAGE = "simulation-plan"
+TASK = "simulation-plan"
 
 
 def enumerate_artifacts(workdir) -> list:
@@ -23,7 +23,7 @@ def enumerate_artifacts(workdir) -> list:
 
 
 def finalize(workdir, spec_workdir, *, fail_reason=None, fix_owner=None) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None and (not fail_reason.strip()):
         print(
@@ -32,17 +32,17 @@ def finalize(workdir, spec_workdir, *, fail_reason=None, fix_owner=None) -> int:
         )
         return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         if status == "fail" and fix_owner:
-            stage_specific = {**stage_specific, "fix_owner": fix_owner}
+            task_specific = {**task_specific, "fix_owner": fix_owner}
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -54,10 +54,10 @@ def finalize(workdir, spec_workdir, *, fail_reason=None, fix_owner=None) -> int:
     try:
         workdir = Path(workdir)
         if fail_reason:
-            stage_specific = {"fail_reason": fail_reason}
+            task_specific = {"fail_reason": fail_reason}
             return _write_result(
                 status="fail",
-                stage_specific=stage_specific,
+                task_specific=task_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
         from simplan.scaffold import verdict
@@ -69,7 +69,7 @@ def finalize(workdir, spec_workdir, *, fail_reason=None, fix_owner=None) -> int:
                 f"check-scaffold failed: {listed}. Repair the plan or report the unresolved cause."
             )
         return _write_result(
-            status="pass", stage_specific={}, artifacts=enumerate_artifacts(workdir)
+            status="pass", task_specific={}, artifacts=enumerate_artifacts(workdir)
         )
     except (OSError, ValueError) as exc:
         print(f"[simplan finalize] BLOCKED: {exc}", file=sys.stderr)

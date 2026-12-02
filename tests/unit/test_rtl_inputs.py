@@ -25,7 +25,7 @@ ANN = {
 
 
 def write_rtl_inputs(d, files=None, anns=None):
-    """The two sidecars on disk, as the stage authors them."""
+    """The two sidecars on disk, as the task authors them."""
     (d / "rtl-files.json").write_text(json.dumps(files if files is not None else {}))
     (d / "constraint-annotations.json").write_text(
         json.dumps(anns if anns is not None else {})

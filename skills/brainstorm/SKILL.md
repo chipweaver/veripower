@@ -1,6 +1,6 @@
 ---
 name: brainstorm
-description: Use when brainstorming a new module's requirements and architecture into a brainstorm.md, one way to write the intent document the pipeline starts from; not for design.md, RTL, constraints, or any in-pipeline stage.
+description: Use when brainstorming a new module's requirements and architecture into a brainstorm.md, one way to write the intent document the pipeline starts from; not for design.md, RTL, constraints, or any in-pipeline task.
 ---
 
 # Pre-Pipeline Requirements Brainstorm
@@ -23,7 +23,7 @@ for a tree they did not ask for.
 Create `{workspace}/intent/` and put the document in it, along with anything the engineer delivers
 that it names as authoritative — a reference model, a register map, a standard. That directory
 is the whole of what the pipeline treats as intent: a file left at the workspace root is handed to
-no stage and recorded by no proof.
+no task and recorded by no proof.
 
 ## The dialogue
 
@@ -40,7 +40,7 @@ One question at a time, and end each with the answer you would give and why — 
 no recommendation makes the user do your work. Where the partition is still open, put 2-3
 candidates side by side so they choose rather than inherit your first idea.
 
-On readiness, ask whether the stages that author from this document could do so without coming
+On readiness, ask whether the tasks that author from this document could do so without coming
 back, and name every gap you find.
 
 ## Four things this dialogue is the last chance to settle
@@ -48,7 +48,7 @@ back, and name every gap you find.
 - **A number a reference implementation would answer** — a latency, a byte width, a
   state-machine cycle count. Settle it here with its source. Deferred, it reaches design.md as
   a wrong first draft and a run of Edits on the main thread.
-- **Reset polarity, and sync vs async** — deferred, it becomes an SDC-stage guess.
+- **Reset polarity, and sync vs async** — deferred, it becomes an SDC-task guess.
 - **What is deliberately left unconstrained** — a PPA dimension with no bound, a behaviour left
   to the implementer, a bound some outside authority owns. Say which: the ledger has a `judge`
   for each of those, and none for a silence it cannot read.

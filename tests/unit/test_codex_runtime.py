@@ -342,7 +342,7 @@ def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
                     },
                     "child_read",
                 )
-            return message("child read the stage skill")
+            return message("child read the task skill")
         outputs = {
             item.get("call_id"): item.get("output")
             for item in inputs
@@ -375,7 +375,7 @@ def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
         child_requests[0]
     )
     assert any(
-        "child read the stage skill" in json.dumps(request)
+        "child read the task skill" in json.dumps(request)
         for request in requests
         if request not in child_requests
     )
@@ -389,10 +389,10 @@ def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
             for item in request.get("input", [])
         )
     )
-    assert "VeriPower: if you just launched a stage executor" in json.dumps(
+    assert "VeriPower: if you just launched a task executor" in json.dumps(
         parent_after_spawn
     )
-    assert "VeriPower: if you just launched a stage executor" not in json.dumps(
+    assert "VeriPower: if you just launched a task executor" not in json.dumps(
         child_requests
     )
 
@@ -428,6 +428,4 @@ def test_failed_spawn_and_ordinary_tools_do_not_remind(tmp_path):
         and item.get("type") == "function_call_output"
     )
     assert "unknown agent_type" in str(output), output
-    assert "VeriPower: if you just launched a stage executor" not in json.dumps(
-        requests
-    )
+    assert "VeriPower: if you just launched a task executor" not in json.dumps(requests)

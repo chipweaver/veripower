@@ -73,7 +73,7 @@ CLOCKS = [
 
 
 def write_boundary(d, top_io=None, clocks=None):
-    """The specification stage root the renderer reads the DUT boundary from."""
+    """The specification task root the renderer reads the DUT boundary from."""
     d = Path(d)
     d.mkdir(parents=True, exist_ok=True)
     (d / "top-io.json").write_text(json.dumps(TOP_IO if top_io is None else top_io))

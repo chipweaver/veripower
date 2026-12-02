@@ -1,7 +1,7 @@
 """Static no-self-navigation guard — permanent regression
 lock for the inject+carry refactor's core invariant: no skill or framework
-script resolves a cross-stage location by constructing it itself. Every
-cross-stage reference must instead come from this round's injected
+script resolves a cross-task location by constructing it itself. Every
+cross-task reference must instead come from this round's injected
 `<workdir>/dispatch.json` (the one legitimate exception being the design-flow
 Orchestrator, which has no injected dispatch.json of its own and drives the
 whole tree directly via `kernel.py` CLI args — see the (d) allowlist below).
@@ -9,21 +9,21 @@ whole tree directly via `kernel.py` CLI args — see the (d) allowlist below).
 Four checks, in increasing strength:
   (a) the four self-navigation token classes are COMPLETELY
       gone from skills/ + framework/.
-  (b) no cross-stage `parents[3]` climb remains in skills/ (same-stage
+  (b) no cross-task `parents[3]` climb remains in skills/ (same-task
       self-location — a script resolving its OWN templates/ dir via
       `parent.parent` / `parents[1]` / `parents[2]` — is allowed and uses a
       different token, so it is not caught here).
-  (c) no CODE construction of a "Design"/"Verification" cross-stage path
+  (c) no CODE construction of a "Design"/"Verification" cross-task path
       segment, anywhere outside the one legitimate source: framework/scripts/
       rules.py's `Rule.workdir_root` / `Rule.inputs` declarations — the SSoT
       registry `store.write_dispatch` itself reads to compute the absolute
-      stage roots it writes into dispatch.json.
-  (d) no `Design/<stage>/` or `Verification/<stage>/` slash-path prefix
+      task roots it writes into dispatch.json.
+  (d) no `Design/<task>/` or `Verification/<task>/` slash-path prefix
       survives in any skills/*/SKILL.md outside a small justified allowlist.
 
 Two REAL leftovers surfaced during this migration that the original
 (a)/(b)-only guard would have MISSED: a `tree_root/.../Design/specification`
-code construction, and SKILL.md prose baking `Design/<stage>/` — motivating
+code construction, and SKILL.md prose baking `Design/<task>/` — motivating
 (c) and (d).
 """
 
@@ -48,7 +48,7 @@ def grep(pattern, *paths, fixed=True):
 
 # ── (a) legacy self-navigation tokens must be gone ──────────────────────────
 # Relative paths within a delivered artifact tree are legitimate; the checks
-# below target cross-stage locations, not the general-purpose relpath function.
+# below target cross-task locations, not the general-purpose relpath function.
 def test_self_navigation_tokens_gone():
     for pat in (
         "import seed",
@@ -60,21 +60,21 @@ def test_self_navigation_tokens_gone():
         assert r.returncode == 1, f"leftover self-navigation ({pat}):\n{r.stdout}"
 
 
-# ── (b) no cross-stage parents[3] climb in skills/ ────────────────────────────
-def test_no_cross_stage_parents3_climb():
-    # Same-stage self-location (a script resolving its OWN templates/ dir, e.g.
+# ── (b) no cross-task parents[3] climb in skills/ ────────────────────────────
+def test_no_cross_task_parents3_climb():
+    # Same-task self-location (a script resolving its OWN templates/ dir, e.g.
     # `SCRIPT_PATH.parents[2] / "templates"`, or collect_report.py's `parent.parent`)
     # is a DIFFERENT token than the literal 3-deep climb checked here, so it is
     # never matched and needs no exclusion.
     r = grep("parents[3]", "skills")
-    assert r.returncode == 1, f"leftover cross-stage parents[3] climb:\n{r.stdout}"
+    assert r.returncode == 1, f"leftover cross-task parents[3] climb:\n{r.stdout}"
 
 
-# ── (c) no CODE construction of a cross-stage "Design"/"Verification" segment ─
+# ── (c) no CODE construction of a cross-task "Design"/"Verification" segment ─
 # The ONE legitimate source: framework/scripts/rules.py's Rule declarations
-# (Rule.workdir_root=("Design", <stage>) / Rule.inputs={...: ("Design/...",)}).
+# (Rule.workdir_root=("Design", <task>) / Rule.inputs={...: ("Design/...",)}).
 # This is the SSoT registry — write_dispatch() itself reads it to compute the
-# absolute stage roots written into dispatch.json. It is not a consumer
+# absolute task roots written into dispatch.json. It is not a consumer
 # bypassing injection; it is the declarative source injection is built from.
 # The whole-file exclusion below is sound only because rules.py's tuples are
 # DECLARATIVE data, not procedural path construction — if a future edit adds a
@@ -83,10 +83,10 @@ def test_no_cross_stage_parents3_climb():
 RULES_PY = "framework/scripts/rules.py"
 
 
-def test_no_code_cross_stage_path_construction():
+def test_no_code_cross_task_path_construction():
     """A standalone quoted string token (`"Design"` / `'Design'` /
     `"Verification"` / `'Verification'`) is how real path-join code names a
-    stage segment — `Path(x) / "Design" / stage`, `os.path.join(x, "Design",
+    task segment — `Path(x) / "Design" / task`, `os.path.join(x, "Design",
     ...)`, `("asic", module, "Design")`. A human-readable message/help/comment
     string that merely CONTAINS "Design/..." as running prose (e.g. "Populate
     Design/rtl-design/filelist.txt with ...") never has "Design" flanked by its
@@ -100,12 +100,12 @@ def test_no_code_cross_stage_path_construction():
                 continue  # SSoT registry — see module docstring
             hits.append(line)
     assert not hits, (
-        "cross-stage path CONSTRUCTION found outside the rules.py SSoT registry:\n"
+        "cross-task path CONSTRUCTION found outside the rules.py SSoT registry:\n"
         + "\n".join(hits)
     )
 
 
-# ── (d) no cross-stage Design/<stage>/ or Verification/<stage>/ prefix in
+# ── (d) no cross-task Design/<task>/ or Verification/<task>/ prefix in
 #        skills/*/SKILL.md, outside a small justified allowlist ─────────────
 # (file, 1-based line number) -> justification. Each entry inspected by hand.
 SKILL_MD_ALLOWLIST = {
@@ -117,7 +117,7 @@ SKILL_MD_ALLOWLIST = {
 }
 
 
-def test_no_skill_md_cross_stage_path_prefix():
+def test_no_skill_md_cross_task_path_prefix():
     hits = []
     for tok in ("Design/", "Verification/"):
         r = subprocess.run(
@@ -132,6 +132,6 @@ def test_no_skill_md_cross_stage_path_prefix():
                 continue
             hits.append(line)
     assert not hits, (
-        "un-allowlisted cross-stage Design/<stage>/ or Verification/<stage>/ "
+        "un-allowlisted cross-task Design/<task>/ or Verification/<task>/ "
         "path prefix in SKILL.md:\n" + "\n".join(hits)
     )

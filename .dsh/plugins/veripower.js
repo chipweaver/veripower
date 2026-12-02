@@ -11,7 +11,7 @@ const SKILLS_ROOT = resolve(ROOT, 'skills')
 
 const SOURCE = { kind: 'veripower-dsh' }
 
-const REMINDER = 'VeriPower: if you just launched a stage executor, '
+const REMINDER = 'VeriPower: if you just launched a task executor, '
   + 'call `kernel.py decide` now to schedule other ready work.'
 
 export const name = 'veripower-dsh'

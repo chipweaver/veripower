@@ -1,12 +1,12 @@
-"""No stage may write a status=fail envelope its own schema rejects.
+"""No task may write a status=fail envelope its own schema rejects.
 
 Measured in production before this existed: 129 outcomes across 5 real runs on 2 designs,
-10 blocked, and **6 of them were `simulation` blocked on `schema_violation`** — the stage's
+10 blocked, and **6 of them were `simulation` blocked on `schema_violation`** — the task's
 own documented route-out commands omitted `--fail-reason`, `finalize` wrote
 `fail_reason: ""`, and the envelope schema rejects an empty one. A blocked outcome promotes
 nothing, so each of those cost the round.
 
-The invariant is the one that was missing, not the flag that happened to carry it: a stage
+The invariant is the one that was missing, not the flag that happened to carry it: a task
 that cannot name a reason must refuse to write, loudly, rather than emit a record the reap
 will throw away.
 """
@@ -22,7 +22,7 @@ from framework.scripts import store
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# stage -> (CLI, the argv that declares a failure with no reason behind it)
+# task -> (CLI, the argv that declares a failure with no reason behind it)
 DECLARE_FAILURE = {
     "synthesis": (
         "skills/synthesis/scripts/synthesis/__main__.py",
@@ -44,10 +44,10 @@ DECLARE_FAILURE = {
 }
 
 
-@pytest.mark.parametrize("stage", sorted(DECLARE_FAILURE))
-def test_empty_reason_never_reaches_disk_as_a_fail_envelope(stage, tmp_path):
-    cli, argv = DECLARE_FAILURE[stage]
-    wd = tmp_path / stage
+@pytest.mark.parametrize("task", sorted(DECLARE_FAILURE))
+def test_empty_reason_never_reaches_disk_as_a_fail_envelope(task, tmp_path):
+    cli, argv = DECLARE_FAILURE[task]
+    wd = tmp_path / task
     wd.mkdir()
     proc = subprocess.run(
         [sys.executable, str(ROOT / cli), "finalize", "--workdir", str(wd), *argv],
@@ -58,14 +58,14 @@ def test_empty_reason_never_reaches_disk_as_a_fail_envelope(stage, tmp_path):
     rj = wd / "result.json"
     if not rj.is_file():
         assert proc.returncode != 0, (
-            f"{stage}: wrote nothing but exited 0 — a caller cannot tell that from success"
+            f"{task}: wrote nothing but exited 0 — a caller cannot tell that from success"
         )
         return
     env = json.loads(rj.read_text())
     if env.get("status") != "fail":
         return  # took the gate path instead; not this test's subject
-    err = store.validate_result(stage, env)
+    err = store.validate_result(task, env)
     assert err is None, (
-        f"{stage}: finalize wrote a status=fail envelope its own schema rejects ({err}). "
+        f"{task}: finalize wrote a status=fail envelope its own schema rejects ({err}). "
         f"At reap that is a blocked outcome, not a routable fail, and the round is lost."
     )

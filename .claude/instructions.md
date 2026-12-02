@@ -6,4 +6,4 @@ VeriPower on Claude Code
   `run_in_background: true`, a description and the self-contained prompt.
 - Collect executor results from native completion notifications.
   Yield when waiting for background completion; resume with `decide --wake RULE:RUN`.
-- Execute shell work through Bash and collect background process results before stage closure.
+- Execute shell work through Bash and collect background process results before task closure.

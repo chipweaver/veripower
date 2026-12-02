@@ -65,7 +65,7 @@ python3 <skill>/scripts/synthesis/__main__.py finalize --workdir {workdir} \
 `out/` delivers the netlist, matching nonempty SDC/SDF and any supporting files they require.
 Consumers track this complete directory. Keep reports and explanatory evidence outside `out/`;
 changes to the package require reassessment, not necessarily new computation. Use `--fail-reason` for invalid or incomplete work even when numbers
-exist. Name the repair owner from the defect, including this stage for its own work. Acceptance
+exist. Name the repair owner from the defect, including this task for its own work. Acceptance
 changes follow the user's actual authorization.
 
 Finalize withdraws the previous result before judging. Exit 0 means a pass/fail result was written;

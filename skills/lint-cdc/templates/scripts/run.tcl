@@ -32,7 +32,7 @@ if {$stage ne "lint" && $stage ne "cdc" && $stage ne "all"} {
 # like one that linted cleanly, and the first sign of it is `collect_report.py` reporting
 # no source report: true, and about the wrong thing. Warnings are NOT such a failure:
 # `run_goal` returns `0 {Rule-checking completed with warnings}` on a normal run, and the
-# report those warnings land in is this stage's deliverable.
+# report those warnings land in is this task's deliverable.
 if {[catch {
     open_project scripts/spyglass_lint.prj
 

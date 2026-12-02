@@ -20,13 +20,13 @@ engine, arranges execution through the harness and collects results.
 The harness provides model interaction, context, tools and subagents, and
 enforces file and tool access permissions. Adapters connect the shared skills
 and orchestration to each host's native execution facilities. EDA programs
-produce the reports and artifacts used by stages. Engineers set the requirements
+produce the reports and artifacts used by tasks. Engineers set the requirements
 and delegate engineering decisions.
 
 <!-- Reused unchanged from the VeriPower paper. -->
 <p align="center">
   <a href="../assets/veripower-methodology-and-mechanisms.png">
-    <img src="../assets/veripower-methodology-and-mechanisms.png" alt="Design and checking evolve under shared requirements; an orchestrating agent connects stage execution with workflow coordination" width="960" />
+    <img src="../assets/veripower-methodology-and-mechanisms.png" alt="Design and checking evolve under shared requirements; an orchestrating agent connects task execution with workflow coordination" width="960" />
   </a>
   <br>
   <sub>Development method and execution mechanisms · <a href="../assets/veripower-methodology-and-mechanisms.png">View full size</a></sub>
@@ -40,7 +40,7 @@ Professional work combines three activities:
 - **Requirements-driven checking.** Functional verification planning derives
   expected behavior from requirements and independent references. Independent
   reviews assess whether stimuli, observations and checking logic can expose
-  violations. Analysis stages plan and assess their own measurements: power
+  violations. Analysis tasks plan and assess their own measurements: power
   analysis, for example, develops experiments from the original requirements,
   specification and reusable verification material.
 - **Revision analysis.** Executors diagnose discrepancies and assess the effects
@@ -49,23 +49,24 @@ Professional work combines three activities:
 The specification organizes the original requirements into a ledger with stable
 identifiers. Design decisions, testpoints, measurements and verdicts refer to
 those requirements. The ledger and specification are checked against the source
-materials when created or revised, keeping work across stages grounded in the
+materials when created or revised, keeping work across tasks grounded in the
 same requirements.
 
-## Engineering workspace and stage composition
+## Engineering workspace and task composition
 
 A **workspace** holds the project's original requirements, published artifacts,
-selected goals, run history and decision records. A **stage** is a unit of
-engineering responsibility with defined inputs, objectives, guidance,
-deliverables and assessment. Dispatching a stage creates a **run** with a
-separate working directory inside the workspace. Relevant existing products are
-carried into that directory so work can continue from them.
+selected goals, run history and decision records. A **task** is a unit of
+engineering responsibility with defined inputs, objectives, deliverables and
+assessment. A **skill** provides the professional guidance for that work.
+Dispatching a task creates a **run**, one execution with a separate working
+directory inside the workspace. Relevant existing products are carried into that
+directory so work can continue from them.
 
-A declaration identifies the `workspace` and lists the required stage
-conclusions in `targets`. The `apply` command records those goals; scheduling uses them
-and the current engineering state to select work. Applying the same targets
-again preserves the existing selection and history. The full registry remains
-available for later deliveries with different goals.
+A declaration identifies the `workspace` and lists the required task
+conclusions in `targets`, not an execution sequence. The `apply` command records
+those goals; scheduling uses them and the current engineering state to select work.
+Applying the same targets again preserves the existing selection and history.
+Later deliveries can select other tasks from the full registry.
 
 The engine uses three kinds of relationship:
 
@@ -73,34 +74,35 @@ The engine uses three kinds of relationship:
 |---|---|
 | Artifact inputs | Identify producers, check input availability and determine upstream repair responsibility |
 | Engineering prerequisites | Include checks whose conclusions must be valid before work starts |
-| Conditional ordering | Sequence related stages when both need work |
+| Conditional ordering | Sequence related tasks when both need work |
 
 For example, synthesis requires a valid lint/CDC conclusion as an engineering
 prerequisite, alongside its specification and RTL inputs. The engine expands
 producers and engineering prerequisites from the goals, merging common work.
 It also accounts for work already undertaken in the current delivery, unresolved
-failures and published artifact changes. Stages producing the required
-conclusions wait for their dependencies to be ready, their inputs to be
-available, and their producer and prerequisite conclusions to be valid.
+failures and published artifact changes. Conclusion-producing tasks wait for
+available inputs and valid producer and prerequisite conclusions before dispatch.
 
 ## Execution and coordinated revision
 
 ### Execution and evidence
 
 The orchestrator asks the engine for the next action. A dispatch provides input
-locations, existing artifacts and rework context. According to the stage
-declaration, execution takes place in the main conversation or a background
-subagent. Executors develop and check their products within the assigned workdir.
+locations, existing artifacts and rework context. According to the task
+declaration, `execution: main-thread` uses the main conversation and
+`execution: subagent` uses a background executor. Executors develop and check their
+products within the assigned workdir. Background prompts use
+[task-subagent.md.tpl](../framework/references/prompts/task-subagent.md.tpl).
 
-Stage scripts check artifact structure, tool execution and supported numerical
+Task scripts check artifact structure, tool execution and supported numerical
 targets. Executors judge whether the methods, analysis scope and measurements
-provide adequate evidence for the requirements assigned to the stage. Each
-executor records its verdict and supporting evidence through the stage CLI,
+provide adequate evidence for the requirements assigned to the task. Each
+executor records its verdict and supporting evidence through the task CLI,
 which writes the common result format.
 
 After confirming executor completion through the harness, the orchestrator asks
 the engine to collect the result and publish the declared outputs. For runs that
-establish stage conclusions, the engine records input versions at dispatch and
+establish task conclusions, the engine records input versions at dispatch and
 output versions at collection. These records tie the assessment to the artifacts
 used and delivered:
 
@@ -113,7 +115,7 @@ used and delivered:
   <sub>Tasks, artifacts and conclusions · <a href="../assets/veripower-task-artifact-relations.png">View full size</a></sub>
 </p>
 
-A stage has a reusable passing conclusion when its latest collected result
+A conclusion-producing task has a reusable passing conclusion when its latest collected result
 passes and the recorded inputs and outputs remain readable and match their
 fingerprints.
 
@@ -124,14 +126,15 @@ compares the implementation, independent expectation and test setup to identify
 the cause. If RTL is at fault, RTL design owns the repair. Changes to precision
 or control can also affect latency, reset behavior and related tests.
 
-The failed stage or a stage in its upstream artifact dependency chain may own a
-repair. The engine groups issues assigned to the same stage into one rework run.
-A stage must respond to a new repair assignment even if its earlier pass remains
+The failed task or a task in its upstream artifact dependency chain may own a
+repair. The engine groups issues assigned to the same task into one rework run.
+A task must respond to a new repair assignment even if its earlier pass remains
 applicable. Blocked attempts do not clear outstanding failures or repair
 assignments, because they produce no new engineering assessment.
 
-When ownership of a simulation failure is unclear, a dedicated diagnosis stage
-investigates the failed run. Unresolved attribution returns to the orchestrator
+When ownership of a simulation failure is unclear, the `simulation-triage` task
+investigates the failed run. It reports diagnosis and repair ownership, not a
+completion conclusion. Unresolved attribution returns to the orchestrator
 for investigation or a decision within the task's authorization.
 
 The engine uses artifact dependencies and changed versions to identify
@@ -149,7 +152,7 @@ artifacts and conclusions. All dispatched runs must be collected before a
 different selection is adopted. Outstanding failures and change-driven
 reassessment duties carry over when targets change.
 
-The engine returns `DONE` when every required stage has a passing conclusion
+The engine returns `DONE` when every required task has a passing conclusion
 applicable to the current artifacts and all dispatched runs have been collected.
 The orchestrator consolidates the evidence against the original requirements and
 reports what the delivery establishes and its limits.
@@ -161,13 +164,18 @@ As the project changes, the engine checks whether that basis still holds.
 
 ## Implementation entry points
 
+The registry contains nine tasks. Eight establish completion conclusions;
+`simulation-triage` reports diagnosis. Results identify the task in `task` and carry
+task-specific data in `task_specific`. The status view lists the eight
+conclusion-producing tasks in `status.tasks`.
+
 | Responsibility | Entry point |
 |---|---|
-| Engineering methods, reviews and tool work | [Stage skills](../skills/), with their references and scripts |
-| Stage result interface | [Shared result schema](../framework/references/schemas/envelope.schema.json) |
+| Engineering methods, reviews and tool guidance | [Skills](../skills/), with their references and scripts |
+| Task result interface | [Shared result schema](../framework/references/schemas/envelope.schema.json) |
 | Agent orchestration | [design-flow](../skills/design-flow/SKILL.md) |
-| Stage declarations and artifact dependencies | [rules.py](../framework/scripts/rules.py) |
-| Stage selection and composition | [workflow.py](../framework/scripts/workflow.py) |
+| Task declarations and artifact dependencies | [rules.py](../framework/scripts/rules.py) |
+| Task selection and composition | [workflow.py](../framework/scripts/workflow.py) |
 | Result validity, scheduling and publication | [kernel.py](../framework/scripts/kernel.py) and the [framework components](../framework/README.md) |
 | Agent harness integration | [Claude Code](../.claude/README.md), [OpenCode](../.opencode/README.md), [DeepSeek Harness](../.dsh/README.md), [Codex](../.codex-plugin/README.md) |
 

@@ -72,10 +72,10 @@ def test_finalize_pass_lean_shape(tmp_path):
     wd = workdir(tmp_path)
     assert ve.finalize(wd) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "rtl-design"
+    assert env["task"] == "rtl-design"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
     # A passing envelope carries nothing: no verdict is reduced from the reviews.
-    assert env["stage_specific"] == {}
+    assert env["task_specific"] == {}
     paths = {a["path"] for a in env["artifacts"]}
     assert {
         "src",
@@ -88,7 +88,7 @@ def test_finalize_pass_lean_shape(tmp_path):
 
 
 def test_reviews_are_enumerated_off_disk_not_off_the_roster(tmp_path):
-    # Review layout is chosen by the stage; the complete directory is delivered.
+    # Review layout is chosen by the task; the complete directory is delivered.
     wd = workdir(tmp_path)
     (wd / "semantic-review" / "mac.md").unlink()
     (wd / "semantic-review" / "topc.md").rename(wd / "semantic-review" / "mac+topc.md")
@@ -99,8 +99,8 @@ def test_reviews_are_enumerated_off_disk_not_off_the_roster(tmp_path):
     assert (wd / "semantic-review" / "mac+topc.md").is_file()
 
 
-def test_result_writer_leaves_review_judgment_to_the_stage_owner(tmp_path):
-    # This result writer validates RTL artifacts. The stage owner reports incomplete
+def test_result_writer_leaves_review_judgment_to_the_task_owner(tmp_path):
+    # This result writer validates RTL artifacts. The task owner reports incomplete
     # review with --fail-reason; absence of that report is not a semantic review.
     wd = workdir(tmp_path, reviews=False)
     assert ve.finalize(wd) == 0
@@ -127,18 +127,18 @@ ENVELOPE_URI = "https://veripower.local/schemas/envelope.schema.json"
 
 
 def validate_envelope(env: dict) -> None:
-    # INLINE Registry: the rtl-design stage schema $ref's the envelope by $id, so
+    # INLINE Registry: the rtl-design task schema $ref's the envelope by $id, so
     # resolve it via a local Registry.
     env_schema = json.loads(
         (ROOT / "framework/references/schemas/envelope.schema.json").read_text()
     )
-    stage_schema = json.loads(
+    task_schema = json.loads(
         (ROOT / "skills/rtl-design/references/result.schema.json").read_text()
     )
     registry = Registry().with_resource(
         ENVELOPE_URI, Resource.from_contents(env_schema)
     )
-    Draft202012Validator(stage_schema, registry=registry).validate(env)
+    Draft202012Validator(task_schema, registry=registry).validate(env)
 
 
 def test_a_child_dropped_from_the_sidecars_leaves_its_rtl_unclaimed(tmp_path):
@@ -203,7 +203,7 @@ def test_fail_reason_writes_the_envelope_and_keeps_the_readable_baseline(tmp_pat
     assert ve.finalize(wd, fail_reason="child mac blocked") == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"] == {"fail_reason": "child mac blocked"}
+    assert env["task_specific"] == {"fail_reason": "child mac blocked"}
     assert {
         "src",
         "rtl-files.json",
@@ -263,7 +263,7 @@ def test_finalize_cli_happy_path(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert (env["stage"], env["status"]) == ("rtl-design", "pass")
+    assert (env["task"], env["status"]) == ("rtl-design", "pass")
 
 
 # ---------- the artifacts enumeration ----------

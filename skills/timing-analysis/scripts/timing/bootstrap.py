@@ -38,19 +38,19 @@ def run(workdir, top: str | None = None) -> int:
         report_error(f"missing {TEMPLATE_DIR}")
         return 1
 
-    # The design tree is the CWD (kernel.py + stage-subagent contract). Resolve a
+    # The design tree is the CWD (kernel.py + task-subagent contract). Resolve a
     # relative workdir against it. type=Path already dropped any trailing slash.
     tree_root = Path.cwd()
     workdir = Path(workdir)
     if not workdir.is_absolute():
         workdir = tree_root / workdir
 
-    # The synthesis stage root is injected into dispatch.json (dispatch-time), not
+    # The synthesis task root is injected into dispatch.json (dispatch-time), not
     # self-navigated via <module>/Design/synthesis.
     inputs = json.loads((workdir / "dispatch.json").read_text(encoding="utf-8"))[
         "inputs"
     ]
-    syn_dir = Path(inputs["netlist"])  # synthesis stage root
+    syn_dir = Path(inputs["netlist"])  # synthesis task root
 
     # Resolve TOP from the single out/<TOP>_syn.v when not given.
     if top is None:

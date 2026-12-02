@@ -12,7 +12,7 @@ TESTLIST_JSON="${TESTLIST_JSON:-tests/testlist.json}"
 SIMV="${SIMV:-simv}"
 # Where the ELABORATION coverage database goes. Naming it is not cosmetic: given no
 # -cm_dir at compile, VCS derives the name from the simulator's argv[0] at run time, so
-# the stage silently depends on whatever the caller invokes the binary as — a wrapper
+# the task silently depends on whatever the caller invokes the binary as — a wrapper
 # that re-execs it under another name then makes every coverage run abort at time 0.
 COV_DB="${COV_DB:-cov_elab}"
 COMPILE_LOG="${COMPILE_LOG:-com.log}"

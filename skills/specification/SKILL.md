@@ -7,7 +7,7 @@ description: Establish requirements, design decisions, interfaces, clocks and co
 
 Establish the task's requirements and implementation boundary from the original intent. Read
 `{workdir}/dispatch.json`; `intent` names the delivered material and its referenced authorities.
-Read the evidence needed to resolve a question. Write this stage's artifacts under `{workdir}`.
+Read the evidence needed to resolve a question. Write this task's artifacts under `{workdir}`.
 Author directly or delegate focused work, retaining responsibility for the resulting decisions.
 
 ## Establish or revise the definition
@@ -38,7 +38,7 @@ Distinguish a mistaken transcription or design assumption from a proposed change
 Correct the former from source evidence. A genuine acceptance change needs authorization and a
 clear account of what is no longer being claimed. Neither an approval nor a decision record proves
 reachability, physical feasibility or successful verification. Investigate factual questions or
-return them to the responsible stage rather than redefining a requirement to make a result pass.
+return them to the responsible task rather than redefining a requirement to make a result pass.
 
 ## Complete and review
 
@@ -61,7 +61,7 @@ Present `design.md`, review paths and any unresolved decision to the user as nee
 
 ## Close
 
-Finalize when this stage's work is complete or an unresolved issue must return to the caller:
+Finalize when this task's work is complete or an unresolved issue must return to the caller:
 
 ```bash
 python3 <skill>/scripts/spec/__main__.py finalize --workdir {workdir} \
@@ -70,7 +70,7 @@ python3 <skill>/scripts/spec/__main__.py finalize --workdir {workdir} \
 
 Finalize checks current references, derives constraints, validates the ledger and rejects unresolved
 `unassignable` rows. It does not adjudicate review prose. Supply `--fail-reason` for an unresolved
-blocking issue or incomplete review; `stage_specific.fail_reason` carries that cause.
+blocking issue or incomplete review; `task_specific.fail_reason` carries that cause.
 
 Exit 0 means `result.json` was written, pass or fail; return `STATUS: DONE` and let the caller route
 it. A nonzero exit means closure failed; resolve the cause or return `STATUS: BLOCKED <cause>`.

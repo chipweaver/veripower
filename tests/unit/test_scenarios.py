@@ -179,7 +179,7 @@ def valid(module, rule, run, *, tag=None, out_content=None):
 def fail(module, rule, run, owner="auto"):
     """Dispatch+fail `rule`, recording current-disk inputs and no outputs.
 
-    Also writes the canonical envelope naming a fix owner, because every stage contract
+    Also writes the canonical envelope naming a fix owner, because every task contract
     requires one on a failure (`--fix-owner` on every failure) and the scheduler now stops
     the round on a failure nobody attributed. `owner="auto"` picks the first legal target;
     pass `owner=None` for the deliberately-unattributed case."""
@@ -192,7 +192,7 @@ def fail(module, rule, run, owner="auto"):
     mk(
         module,
         "/".join(rules.RULES[rule].workdir_root) + "/result.json",
-        json.dumps({"status": "fail", "stage_specific": ss}),
+        json.dumps({"status": "fail", "task_specific": ss}),
     )
     inputs = recorded_inputs(module, rule)
     dispatch(module, rule, run, inputs)
@@ -303,12 +303,12 @@ def triage(module, sim_run, root_cause):
     d = kernel.cmd_dispatch(module, "simulation-triage", None, {"sim_run": sim_run})
     assert d["ok"], d
     result = {
-        "stage": "simulation-triage",
+        "task": "simulation-triage",
         "module": module,
         "produced_at": utc_timestamp(),
         "status": "pass",
         "artifacts": [],
-        "stage_specific": {
+        "task_specific": {
             # the attribution lives on the finding, with its anchor and its argument
             "findings": [
                 {
@@ -349,7 +349,7 @@ def test_step2_repair_direct_hash_invariance_triage_handoff(tmp_path, monkeypatc
     # (d) the triage analysis reaches rtl-design as data, not as a copy: `caused_by` names
     # both the regression and the analysis that read it — the second derived from the
     # diagnosis's own subject, not stored on it — and `scope` carries the diagnosis's
-    # anchors. Nothing is transcribed, and the fix owner never navigates to another stage.
+    # anchors. Nothing is transcribed, and the fix owner never navigates to another task.
     mk(m, "Verification/simulation/runs/1/result.json", json.dumps({"status": "fail"}))
     dr = kernel.cmd_dispatch(
         m, "rtl-design", a["diagnosis_refs"], None, [("simulation", 1)]
@@ -768,7 +768,7 @@ def test_repair_dispatch_names_what_named_the_owner_and_the_human_reasoning(
     derived from its `subject` rather than stored on it, and `reasons` carries the
     reasoning verbatim. `scope` is absent: nothing drifted under this rule, and where the
     human thinks the fix goes is in their reasoning, not in a second list. The envelope
-    path is per-run, so a later run of the same stage cannot move it."""
+    path is per-run, so a later run of the same task cannot move it."""
     monkeypatch.chdir(tmp_path)
     m = "repair-shape"
     mk(m, "intent/brainstorm.md", "b1")

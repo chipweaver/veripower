@@ -226,7 +226,7 @@ def test_counts_do_not_create_a_completeness_measurement(tmp_path):
     assert sp.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "pass"
-    assert set(env["stage_specific"]["timing"]) == {"setup", "hold"}
+    assert set(env["task_specific"]["timing"]) == {"setup", "hold"}
 
 
 def test_scope_judgment_can_reject_met_paths(tmp_path):
@@ -247,13 +247,13 @@ def test_scope_judgment_can_reject_met_paths(tmp_path):
     ]
     assert sp.finalize(wd, rows, judgments, fix_owner="synthesis") == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["status"] == "fail" and "IO" in env["stage_specific"]["fail_reason"]
-    assert env["stage_specific"]["timing"]["setup"]["met"] is True
-    assert env["stage_specific"]["fix_owner"] == "synthesis"
+    assert env["status"] == "fail" and "IO" in env["task_specific"]["fail_reason"]
+    assert env["task_specific"]["timing"]["setup"]["met"] is True
+    assert env["task_specific"]["fix_owner"] == "synthesis"
 
 
 def test_unconstrained_endpoints_alone_never_fail_a_run(tmp_path):
-    # Global warning counts are evidence for the stage owner, not an automatic
+    # Global warning counts are evidence for the task owner, not an automatic
     # scope verdict. The reported timing measurements are still available.
     wd = workdir(tmp_path, report=SETUP_MET + HOLD_MET + CHECK_TIMING + COV_FULL)
     (wd / "config.tcl").write_text("# current test setup\n")
@@ -268,7 +268,7 @@ def test_report_counts_do_not_override_a_timing_violation(tmp_path):
     )
     (wd / "config.tcl").write_text("# current test setup\n")
     assert sp.finalize(wd, [], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["timing"]["hold"]["met"] is False
 
 
@@ -349,9 +349,9 @@ def test_finalize_pass_lean_shape(tmp_path):
     (wd / "config.tcl").write_text("# current test setup\n")
     assert sp.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "timing-analysis"
+    assert env["task"] == "timing-analysis"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert ss["timing"]["setup"]["met"] is True and ss["timing"]["hold"]["met"] is True
     assert ss["requirements"] == []
     assert "notes" not in ss  # lean shape: dropped field absent
@@ -364,14 +364,14 @@ def test_finalize_tooling_fail_on_unparseable(tmp_path):
     wd = workdir(tmp_path, report=broken + HOLD_MET + CHECK_TIMING + COV_FULL)
     (wd / "config.tcl").write_text("# current test setup\n")
     assert sp.finalize(wd, [], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fail_reason"] == "timing-report.txt unparseable"
     assert "timing" not in ss  # heavy pass-shape dropped when nothing was graded
 
 
 def test_finalize_tooling_fail_on_missing_report(tmp_path):
     assert sp.finalize(tmp_path, [], []) == 0  # no report file
-    ss = json.loads((tmp_path / "result.json").read_text())["stage_specific"]
+    ss = json.loads((tmp_path / "result.json").read_text())["task_specific"]
     assert ss["fail_reason"] == "timing-report.txt missing"
 
 
@@ -391,7 +391,7 @@ def test_fail_reason_wins_over_a_clean_gate(tmp_path):
     )
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert (ss["fail_reason"], ss["fix_owner"]) == (
         "PT license unavailable",
         "synthesis",
@@ -425,7 +425,7 @@ def test_finalize_cli_declared_failure(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fail_reason"] == "PT license unavailable"
 
 
@@ -441,7 +441,7 @@ def test_finalize_cli_happy_path(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert (env["stage"], env["status"]) == ("timing-analysis", "pass")
+    assert (env["task"], env["status"]) == ("timing-analysis", "pass")
 
 
 ROWS = [
@@ -476,7 +476,7 @@ def test_the_agents_verdict_on_its_rows_lands_in_the_envelope(tmp_path):
     r = cli(wd, "--requirements", json.dumps(declared))
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert env["status"] == "pass" and env["stage_specific"]["requirements"] == declared
+    assert env["status"] == "pass" and env["task_specific"]["requirements"] == declared
 
 
 def test_a_declared_miss_fails_a_run_primetime_passed(tmp_path):
@@ -491,7 +491,7 @@ def test_a_declared_miss_fails_a_run_primetime_passed(tmp_path):
         "synthesis",
     )
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert (
         ss["fail_reason"] == "requirement(s) not met: R-1"
         and ss["fix_owner"] == "synthesis"
@@ -532,7 +532,7 @@ def test_numeric_targets_are_computed_from_worst_setup_and_hold(
     r = cli(wd)
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    row = env["stage_specific"]["requirements"][0]
+    row = env["task_specific"]["requirements"][0]
     assert row["actual"] == 0.2
     assert row["met"] is expected
     assert env["status"] == ("pass" if expected else "fail")
@@ -547,7 +547,7 @@ def test_numeric_target_cannot_pass_a_rounded_zero_violation(tmp_path):
     assert cli(wd).returncode == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["requirements"][0]["met"] is False
+    assert env["task_specific"]["requirements"][0]["met"] is False
 
 
 def test_declared_verdict_cannot_replace_numeric_comparison(tmp_path):
@@ -577,9 +577,7 @@ def test_numeric_and_agent_judged_rows_can_coexist(tmp_path):
     declared = [{"id": "R-1", "met": True, "measured": "report scope inspected"}]
     r = cli(wd, "--requirements", json.dumps(declared))
     assert r.returncode == 0, r.stderr
-    rows = json.loads((wd / "result.json").read_text())["stage_specific"][
-        "requirements"
-    ]
+    rows = json.loads((wd / "result.json").read_text())["task_specific"]["requirements"]
     assert [r["id"] for r in rows] == ["T", "R-1"]
     assert rows[1] == declared[0]
 
@@ -610,7 +608,7 @@ def test_report_values_and_paths_reach_result(tmp_path):
     (wd / "config.tcl").write_text("# current test setup\n")
     assert sp.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     # Replay the recorded setup/hold measurements without inventing a scope metric.
     assert env["status"] == "pass"
     assert set(ss["timing"]) == {"setup", "hold"}
@@ -651,14 +649,14 @@ def test_pass_result_is_schema_valid(tmp_path):
     env_schema = json.loads(
         (REPO_ROOT / "framework/references/schemas/envelope.schema.json").read_text()
     )
-    stage_schema = json.loads(
+    task_schema = json.loads(
         (REPO_ROOT / "skills/timing-analysis/references/result.schema.json").read_text()
     )
     registry = Registry().with_resource(
         "https://veripower.local/schemas/envelope.schema.json",
         Resource.from_contents(env_schema),
     )
-    Draft202012Validator(stage_schema, registry=registry).validate(
+    Draft202012Validator(task_schema, registry=registry).validate(
         env
     )  # raises on invalid
 
@@ -690,8 +688,8 @@ def test_numeric_rows_do_not_inherit_overall_sta_failure(tmp_path, direction):
     assert cli(wd).returncode == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["fail_reason"] == "setup/hold timing not met"
-    verdicts = env["stage_specific"]["requirements"]
+    assert env["task_specific"]["fail_reason"] == "setup/hold timing not met"
+    verdicts = env["task_specific"]["requirements"]
     assert [r["actual"] for r in verdicts] == [-1.0] * len(rows)
     assert [r["met"] for r in verdicts] == [v for unused, unused, v in comparisons]
 
@@ -715,7 +713,7 @@ def test_rounded_violation_respects_the_comparison_direction(tmp_path, display):
     assert cli(wd).returncode == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    verdicts = env["stage_specific"]["requirements"]
+    verdicts = env["task_specific"]["requirements"]
     assert all(r["actual"] == 0 for r in verdicts)
     assert [r["met"] for r in verdicts] == [v for unused, unused, v in comparisons]
 

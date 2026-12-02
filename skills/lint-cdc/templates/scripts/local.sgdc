@@ -1,5 +1,5 @@
 # ==============================================================================
-# local.sgdc — this stage's own SGDC, read after the specification seed and
+# local.sgdc — this task's own SGDC, read after the specification seed and
 # the generated constraint-annotations block. The only SGDC file you edit, and
 # the only one carried into the next round.
 #
@@ -7,7 +7,7 @@
 # scope you decided on. What does NOT: clocks, resets and their polarity (the
 # seed's — a correction goes to specification and arrives here on its own), and
 # anything in constraint-annotations.json (generated — a wrong entry is its
-# author's to fix, and this stage's failure routing sends it there).
+# author's to fix, and this task's failure routing sends it there).
 # ==============================================================================
 
 current_design MY_TOP

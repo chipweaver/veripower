@@ -3,7 +3,7 @@
 
 Every test runs the real shipped skill as a subprocess with cwd set to a tmp
 design-tree root, because the bootstrap anchors the design tree on the CWD
-(matching kernel.py and the stage-subagent contract) rather than on where the
+(matching kernel.py and the task-subagent contract) rather than on where the
 skill code lives — an in-process call would resolve against the test runner's cwd
 and prove nothing about that.
 """
@@ -96,7 +96,7 @@ def test_rtl_load_gates_every_analyze(tmp_path):
     An unchecked analyze failure is not benign: DC keeps going, the module ends up
     unresolved, and because DC reports an unresolved reference as a Warning rather
     than an Error, dc_run.tcl's check_design gate does not fire either — `compile`
-    then succeeds and the stage reports a clean (and smaller) QoR for a design
+    then succeeds and the task reports a clean (and smaller) QoR for a design
     missing a whole module. The companion gates on elaborate / link live in
     tests/contracts/test_dc_run_gates.py.
     """
@@ -269,9 +269,9 @@ def test_seed_and_carried_local_remain_separate(tmp_path):
     )
 
 
-def test_a_corrected_seed_reaches_dc_without_the_stage_acting(tmp_path):
+def test_a_corrected_seed_reaches_dc_without_the_task_acting(tmp_path):
     """The defect this replaces: the seed was read once, on round 1, so a specification-side
-    correction landed in a file the stage never opened again."""
+    correction landed in a file the task never opened again."""
     skill_dst, rtl, workdir = mirror(tmp_path)
     (rtl / "rtl-files.json").write_text(json.dumps({"files": ["top.v"]}))
     (workdir / "constraints.local.sdc").write_text("# carried local, untouched\n")

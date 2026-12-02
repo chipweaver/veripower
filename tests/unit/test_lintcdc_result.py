@@ -76,9 +76,9 @@ def test_envelope_pass_lean_shape(tmp_path):
     wd = clean_workdir(tmp_path)
     assert rb.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "lint-cdc"
+    assert env["task"] == "lint-cdc"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert ss["tool"] == "SpyGlass vL-2016.06"
     assert ss["violations"] == []
     # lean: dropped fields absent
@@ -117,7 +117,7 @@ def test_envelope_fail_on_lint_error(tmp_path):
     assert rb.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert ss["fail_reason"]
     v = ss["violations"][0]
     # reason is derived from the tool message: "<rule>: <message>"
@@ -157,7 +157,7 @@ def test_envelope_fail_on_warning_with_no_error(tmp_path):
     assert rb.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert "1 lint warning(s)" in ss["fail_reason"]
     v = ss["violations"][0]
     assert (v["id"], v["severity"]) == ("SYNTH_5118:datapath.v:23", "warning")
@@ -277,16 +277,16 @@ def test_fail_envelope_carries_the_agent_named_fix_owner(tmp_path):
         )
     )
     assert rb.finalize(wd, [], [], fix_owner="specification") == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fix_owner"] == "specification"
 
 
 def test_fail_envelope_omits_fix_owner_when_unnamed(tmp_path):
-    """Absence is the signal decide reads as "this stage cannot tell", so an unnamed owner
+    """Absence is the signal decide reads as "this task cannot tell", so an unnamed owner
     must not serialize as a present-but-empty key."""
     wd = clean_workdir(tmp_path, cdc_err=1)
     assert rb.finalize(wd, [], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert "fix_owner" not in ss
 
 
@@ -297,7 +297,7 @@ def test_fail_envelope_no_violations_omits_failures(tmp_path):
     (wd / "lint-violations.json").unlink()
     assert rb.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert "failures" not in ss
 
@@ -316,7 +316,7 @@ def test_early_fail_reason_wins_and_is_the_failure_declaration(tmp_path):
     reason = "SpyGlass exited 1 before cdc_setup: no license for cdc/cdc_verify_struct"
     assert rb.finalize(wd, [], [], fail_reason=reason, fix_owner="rtl-design") == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert ss["fail_reason"] == reason  # not "CDC report missing/unparseable, ..."
     assert ss["fix_owner"] == "rtl-design"
@@ -329,7 +329,7 @@ def test_fail_reason_forces_fail_on_an_otherwise_clean_pair(tmp_path):
     assert rb.finalize(wd, [], [], fail_reason="spyglass crashed post-report") == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["fail_reason"] == "spyglass crashed post-report"
+    assert env["task_specific"]["fail_reason"] == "spyglass crashed post-report"
 
 
 def test_empty_fail_reason_is_blocked_not_a_fail(tmp_path):
@@ -373,8 +373,8 @@ def test_waiver_problem_can_be_returned_without_editing_the_script(tmp_path, bod
     assert rb.finalize(wd, [], [], "lint-cdc", reason) == 0
     result = json.loads((wd / "result.json").read_text())
     assert result["status"] == "fail"
-    assert result["stage_specific"]["fail_reason"] == reason
-    assert result["stage_specific"]["fix_owner"] == "lint-cdc"
+    assert result["task_specific"]["fail_reason"] == reason
+    assert result["task_specific"]["fix_owner"] == "lint-cdc"
     assert (wd / "scripts/waiver.tcl").read_text() == body + "\n"
 
 
@@ -404,8 +404,8 @@ def test_finalize_cli_happy_path(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert (env["stage"], env["status"]) == ("lint-cdc", "pass")
-    assert env["stage_specific"]["requirements"] == []
+    assert (env["task"], env["status"]) == ("lint-cdc", "pass")
+    assert env["task_specific"]["requirements"] == []
 
 
 # ---------------------------------------------------------------------------
@@ -453,7 +453,7 @@ def test_declared_verdicts_land_in_the_envelope(tmp_path):
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "pass"
     assert (
-        env["stage_specific"]["requirements"] == declared
+        env["task_specific"]["requirements"] == declared
     )  # in ledger order, only its rows
 
 
@@ -471,7 +471,7 @@ def test_an_unmet_row_fails_the_run(tmp_path):
     ]
     r = cli(wd, "--requirements", json.dumps(declared), "--fix-owner", "rtl-design")
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fail_reason"] == "requirement(s) not met: R-7"
     assert ss["fix_owner"] == "rtl-design"
 
@@ -491,7 +491,7 @@ def test_a_row_nobody_judged_is_blocked(tmp_path):
     assert "R-8" in r.stderr and not (wd / "result.json").exists()
 
 
-def test_a_verdict_on_another_stages_row_is_blocked(tmp_path):
+def test_a_verdict_on_another_tasks_row_is_blocked(tmp_path):
     wd = clean_workdir(tmp_path)
     spec(tmp_path, ROWS)
     declared = [
@@ -510,4 +510,4 @@ def test_a_tool_fail_needs_no_verdicts(tmp_path):
     r = cli(wd)
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert env["status"] == "fail" and "requirements" not in env["stage_specific"]
+    assert env["status"] == "fail" and "requirements" not in env["task_specific"]

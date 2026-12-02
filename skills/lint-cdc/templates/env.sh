@@ -1,6 +1,6 @@
 # shellcheck shell=sh
 # ==============================================================================
-# env.sh — lint-cdc stage environment variables.
+# env.sh — lint-cdc task environment variables.
 # Sourced by the Makefile and scripts/ entries. Do not edit MY_TOP placeholder
 # post-deploy — the lint-cdc bootstrap verb substitutes it.
 # ==============================================================================

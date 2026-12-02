@@ -1,4 +1,4 @@
-"""Observe stage entrypoints; no shared runner API is assumed."""
+"""Observe task entrypoints; no shared runner API is assumed."""
 
 import importlib
 import os
@@ -13,20 +13,20 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def prepare(tmp_path, stage, mode):
+def prepare(tmp_path, task, mode):
     pkg, tool = (
-        ("synthesis", "dc_shell") if stage == "synthesis" else ("timing", "pt_shell")
+        ("synthesis", "dc_shell") if task == "synthesis" else ("timing", "pt_shell")
     )
     wd = tmp_path / "current"
     wd.mkdir()
     (wd / "config.tcl").write_text("# configured inputs\n")
     (wd / "extra").mkdir()
     (wd / "extra/settings.txt").write_text("authored input")
-    if stage == "synthesis":
+    if task == "synthesis":
         (wd / "scripts").mkdir()
         (wd / "work").mkdir()
         (wd / "work/stale").write_text("old compiled design")
-        (wd / "scripts/dc_run.tcl").write_text("# stage calculation\n")
+        (wd / "scripts/dc_run.tcl").write_text("# task calculation\n")
         for name in ("constraints.sdc", "constraints.local.sdc"):
             (wd / name).write_text("# constraints\n")
         product = "reports/qor.rpt"
@@ -39,7 +39,7 @@ def prepare(tmp_path, stage, mode):
         if mode == "partial":
             body += "Path('reports/area.rpt').unlink()\n"
     else:
-        (wd / "run_sta.tcl").write_text("# stage calculation\n")
+        (wd / "run_sta.tcl").write_text("# task calculation\n")
         product = "timing-report.txt"
         source = ROOT / "tests/unit/fixtures/timing-reports/timing-report.txt"
         body = (
@@ -48,7 +48,7 @@ def prepare(tmp_path, stage, mode):
         )
         if mode == "partial":
             body += "Path('timing-report.txt').write_text('interrupted')\n"
-    if stage == "timing-analysis":
+    if task == "timing-analysis":
         (wd / "reports").mkdir()
         (wd / "reports/constraints.rpt").write_text("old constraints")
     (wd / "result.json").write_text('{"status":"pass"}')
@@ -73,7 +73,7 @@ def prepare(tmp_path, stage, mode):
     (binary / tool).chmod(0o755)
     command = [
         sys.executable,
-        str(ROOT / f"skills/{stage}/scripts/{pkg}/__main__.py"),
+        str(ROOT / f"skills/{task}/scripts/{pkg}/__main__.py"),
         "run",
         "--workdir",
         str(wd),
@@ -82,10 +82,10 @@ def prepare(tmp_path, stage, mode):
     return wd, product, command, env
 
 
-@pytest.mark.parametrize("stage", ["synthesis", "timing-analysis"])
+@pytest.mark.parametrize("task", ["synthesis", "timing-analysis"])
 @pytest.mark.parametrize("mode", ["success", "exit", "tool-error", "partial"])
-def test_only_completed_measurements_are_published(tmp_path, stage, mode):
-    wd, product, command, env = prepare(tmp_path, stage, mode)
+def test_only_completed_measurements_are_published(tmp_path, task, mode):
+    wd, product, command, env = prepare(tmp_path, task, mode)
     rc = subprocess.run(command, env=env, capture_output=True, text=True).returncode
     assert (rc == 0) == (mode == "success")
     assert not (wd / "result.json").exists()
@@ -93,7 +93,7 @@ def test_only_completed_measurements_are_published(tmp_path, stage, mode):
     if mode == "success":
         assert (wd / product).is_file()
         assert not (wd / ".pending").exists()
-        if stage == "timing-analysis":
+        if task == "timing-analysis":
             assert (wd / "reports/constraints.rpt").read_text() == "new constraints"
 
     else:
@@ -101,9 +101,9 @@ def test_only_completed_measurements_are_published(tmp_path, stage, mode):
         assert not (wd / "reports").exists()
 
 
-@pytest.mark.parametrize("stage", ["synthesis", "timing-analysis"])
-def test_interruption_does_not_publish_partial_outputs(tmp_path, stage):
-    wd, product, command, env = prepare(tmp_path, stage, "interrupt")
+@pytest.mark.parametrize("task", ["synthesis", "timing-analysis"])
+def test_interruption_does_not_publish_partial_outputs(tmp_path, task):
+    wd, product, command, env = prepare(tmp_path, task, "interrupt")
     process = subprocess.Popen(
         command, env=env, start_new_session=True, stdout=subprocess.PIPE
     )
@@ -120,19 +120,19 @@ def test_interruption_does_not_publish_partial_outputs(tmp_path, stage):
     assert (wd / ".pending" / product).is_file()
 
 
-@pytest.mark.parametrize("stage", ["synthesis", "timing-analysis"])
+@pytest.mark.parametrize("task", ["synthesis", "timing-analysis"])
 def test_publication_failure_cannot_expose_a_truncated_report(
-    tmp_path, monkeypatch, stage
+    tmp_path, monkeypatch, task
 ):
-    wd, product, unused, env = prepare(tmp_path, stage, "success")
+    wd, product, unused, env = prepare(tmp_path, task, "success")
     monkeypatch.setenv("PATH", env["PATH"])
-    pkg = "synthesis" if stage == "synthesis" else "timing"
-    monkeypatch.syspath_prepend(str(ROOT / f"skills/{stage}/scripts"))
+    pkg = "synthesis" if task == "synthesis" else "timing"
+    monkeypatch.syspath_prepend(str(ROOT / f"skills/{task}/scripts"))
     module = importlib.import_module(pkg + ".execute")
     replace = Path.replace
 
     def _interrupted(source, destination):
-        if source.name == ("reports" if stage == "synthesis" else "timing-report.txt"):
+        if source.name == ("reports" if task == "synthesis" else "timing-report.txt"):
             raise OSError("publication interrupted")
         return replace(source, destination)
 

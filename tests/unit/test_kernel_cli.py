@@ -72,10 +72,10 @@ def write_file(module, rel, content):
     return p
 
 
-# Minimal pass-valid stage_specific per stage — exactly the per-stage schema's
-# status=pass conditional requirements (skills/<stage>/references/result.schema.json),
+# Minimal pass-valid task_specific per task — exactly the per-task schema's
+# status=pass conditional requirements (skills/<task>/references/result.schema.json),
 # so the reap-time schema validation genuinely passes, not vacuously.
-STAGE_SPECIFIC = {
+TASK_SPECIFIC = {
     "specification": {"top_module": "top"},
     "simulation-plan": {},
     "rtl-design": {},
@@ -128,12 +128,12 @@ def dispatch_write_reap(tmp_path, module, rule, files):
     for rel, content in files.items():
         write_file(module, f"{workdir}/{rel}", content)
     result = {
-        "stage": rule,
+        "task": rule,
         "module": module,
         "produced_at": utc_timestamp(),
         "status": "pass",
         "artifacts": [{"path": p} for p in files],
-        "stage_specific": STAGE_SPECIFIC[rule],
+        "task_specific": TASK_SPECIFIC[rule],
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     return run_json(
@@ -141,10 +141,10 @@ def dispatch_write_reap(tmp_path, module, rule, files):
     )
 
 
-# Minimal declared-output set per stage: exactly the files downstream rules' own
+# Minimal declared-output set per task: exactly the files downstream rules' own
 # `inputs` selectors reference (per rules.RULES), so the chain stays available/valid
 # all the way to a clear signoff gate.
-STAGE_FILES = {
+TASK_FILES = {
     "specification": {
         "design.md": "design v1",
         "children/c.md": "child v1",
@@ -206,11 +206,11 @@ REVIEW_CONTENT = {
 
 
 def build_full_chain(tmp_path, module):
-    """Dispatch, write and reap all stages without recording acceptance."""
+    """Dispatch, write and reap all tasks without recording acceptance."""
     write_file(module, "intent/brainstorm.md", "b1")
     configure_all(module)
     for rule in rules.FORWARD_PRIORITY:
-        files = {**STAGE_FILES[rule], **REVIEW_CONTENT.get(rule, {})}
+        files = {**TASK_FILES[rule], **REVIEW_CONTENT.get(rule, {})}
         outcome = dispatch_write_reap(tmp_path, module, rule, files)
         assert outcome["ok"] is True and outcome["verdict"] == "pass", outcome
 
@@ -238,7 +238,7 @@ def test_full_mini_loop_dispatch_result_reap_decide(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
     outcome = dispatch_write_reap(
-        tmp_path, "m", "specification", STAGE_FILES["specification"]
+        tmp_path, "m", "specification", TASK_FILES["specification"]
     )
     assert outcome == {
         "ok": True,
@@ -255,9 +255,9 @@ def test_full_mini_loop_dispatch_result_reap_decide(tmp_path, monkeypatch):
 
 
 def test_reap_schema_violation_blocks_and_skips_promote(tmp_path, monkeypatch):
-    # result.json parses and carries status=pass, but violates the stage schema
-    # (missing the required envelope fields stage/module/produced_at
-    # and the pass-path stage_specific.top_module) -> the reap records
+    # result.json parses and carries status=pass, but violates the task schema
+    # (missing the required envelope fields task/module/produced_at
+    # and the pass-path task_specific.top_module) -> the reap records
     # a blocked outcome with the validation reason and promote is NOT called: a
     # malformed-but-status-bearing result.json must never mint a valid proof.
     monkeypatch.chdir(tmp_path)
@@ -274,12 +274,12 @@ def test_reap_schema_violation_blocks_and_skips_promote(tmp_path, monkeypatch):
         tmp_path, "reap", "--workspace", "m", "--rule", "specification", "--run", "1"
     )
     assert r["ok"] and r["verdict"] == "blocked"
-    assert "stage" in r["reason"] and "required" in r["reason"]
+    assert "task" in r["reason"] and "required" in r["reason"]
     outcome = store.read_events("m")[-1]
     assert outcome["type"] == "outcome" and outcome["verdict"] == "blocked"
     assert outcome["reason"] == r["reason"]
     assert outcome["outputs"] == {} and outcome["proofs"] == []
-    # promote not called: nothing appeared at the canonical stage dir
+    # promote not called: nothing appeared at the canonical task dir
     canonical = Path("m") / "Design" / "specification"
     assert not (canonical / "result.json").exists()
     assert not (canonical / "design.md").exists()
@@ -310,12 +310,11 @@ def test_signoff_close_end_to_end(tmp_path, monkeypatch):
     assert set(basis) == set(a["basis"][i]["proof"] for i in range(len(a["basis"])))
     for b in basis.values():
         assert b["inputs"] == sorted(b["inputs"])
-    # and the bound judgments themselves, carried up from the stage's own result.json:
-    # for the four tool stages this is the only place one reaches a human, and a verdict
+    # and the bound judgments themselves, carried up from the task's own result.json:
+    # for the four tool tasks this is the only place one reaches a human, and a verdict
     # without the measurement behind it names a dimension rather than a number.
     assert (
-        basis["synthesis"]["requirements"]
-        == STAGE_SPECIFIC["synthesis"]["requirements"]
+        basis["synthesis"]["requirements"] == TASK_SPECIFIC["synthesis"]["requirements"]
     )
 
 
@@ -352,7 +351,7 @@ def test_signoff_stays_bound_to_the_accepted_evidence(tmp_path, monkeypatch):
     _sign()
     assert _status()
 
-    files = dict(STAGE_FILES["power-analysis"])
+    files = dict(TASK_FILES["power-analysis"])
     files["reports_ptpx/run1/power_hier.rpt"] = "new run measurement"
     assert dispatch_write_reap(tmp_path, module, "power-analysis", files)["ok"]
     assert facts.signoff_gate(module, store.read_events(module)) is None
@@ -391,14 +390,14 @@ def dispatch_triage(tmp_path, module, sim_run):
     return d
 
 
-def write_triage_result(module, workdir, *, status, stage_specific):
+def write_triage_result(module, workdir, *, status, task_specific):
     result = {
-        "stage": "simulation-triage",
+        "task": "simulation-triage",
         "module": module,
         "produced_at": utc_timestamp(),
         "status": status,
         "artifacts": [],
-        "stage_specific": stage_specific,
+        "task_specific": task_specific,
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
 
@@ -411,7 +410,7 @@ def test_triage_complete_reap_emits_outcome_and_diagnosis(tmp_path, monkeypatch)
         module,
         d["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {
                     "anchor": "matvec.v:42",
@@ -473,7 +472,7 @@ def test_triage_splits_one_analysis_into_one_diagnosis_per_root_cause(
         module,
         d["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {
                     "anchor": "verification-plan.md:88",
@@ -525,7 +524,7 @@ def test_triage_complete_reap_never_yields_fail_verdict(tmp_path, monkeypatch):
         module,
         d["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {"anchor": "a.v:1", "root_cause": "rtl-design", "reason": "why"}
             ],
@@ -643,7 +642,7 @@ def test_triage_local_root_cause_names_local_repair(tmp_path, monkeypatch):
         module,
         d["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {"anchor": "a.v:1", "root_cause": "simulation", "reason": "why"}
             ],
@@ -727,7 +726,7 @@ def test_triage_reap_never_leaves_half_reap(tmp_path, monkeypatch):
         module,
         d["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {"anchor": "a.v:1", "root_cause": "rtl-design", "reason": "why"}
             ],
@@ -762,7 +761,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
         module,
         d1["workdir"],
         status="pass",
-        stage_specific=ss,
+        task_specific=ss,
     )
     run_json(
         tmp_path,
@@ -781,7 +780,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
         module,
         d2["workdir"],
         status="pass",
-        stage_specific=ss,
+        task_specific=ss,
     )
     run_json(
         tmp_path,
@@ -812,7 +811,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
         module,
         d1["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {
                     "anchor": "a.v:2",
@@ -849,7 +848,7 @@ def test_outputs_name_the_artifacts_that_are_the_evidence(tmp_path, monkeypatch)
     # why the proof no longer repeats the bare paths beside it.
     monkeypatch.chdir(tmp_path)
     write_file("m", "intent/brainstorm.md", "b1")
-    dispatch_write_reap(tmp_path, "m", "specification", STAGE_FILES["specification"])
+    dispatch_write_reap(tmp_path, "m", "specification", TASK_FILES["specification"])
     unused, outcome = facts.proof_outcome(store.read_events("m"), "specification")
     outs = outcome["outputs"]
     assert "Design/specification/result.json" in outs
@@ -868,7 +867,7 @@ def test_unresolved_triage_without_reason_is_incomplete(tmp_path, monkeypatch):
         module,
         d["workdir"],
         status="pass",
-        stage_specific={"findings": []},
+        task_specific={"findings": []},
     )  # no findings
     r = run_json(
         tmp_path,
@@ -899,15 +898,15 @@ def test_reap_stale_produced_at_blocked_no_promote(tmp_path, monkeypatch):
     write_file(module, "intent/brainstorm.md", "b1")
     d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "specification")
     workdir = d["workdir"]
-    for rel, content in STAGE_FILES["specification"].items():
+    for rel, content in TASK_FILES["specification"].items():
         write_file(module, f"{workdir}/{rel}", content)
     result = {
-        "stage": "specification",
+        "task": "specification",
         "module": module,
         "produced_at": "2026-07-10T00:00:00Z",  # predates the just-made dispatch
         "status": "pass",
-        "artifacts": [{"path": p} for p in STAGE_FILES["specification"]],
-        "stage_specific": STAGE_SPECIFIC["specification"],
+        "artifacts": [{"path": p} for p in TASK_FILES["specification"]],
+        "task_specific": TASK_SPECIFIC["specification"],
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     r = run_json(
@@ -937,15 +936,15 @@ def test_reap_same_second_produced_at_not_misjudged(tmp_path, monkeypatch):
     d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "specification")
     dispatch_ts = store.read_events(module)[-1]["ts"]  # %Y-%m-%dT%H:%M:%S.%fZ
     workdir = d["workdir"]
-    for rel, content in STAGE_FILES["specification"].items():
+    for rel, content in TASK_FILES["specification"].items():
         write_file(module, f"{workdir}/{rel}", content)
     result = {
-        "stage": "specification",
+        "task": "specification",
         "module": module,
         "produced_at": dispatch_ts[:19] + "Z",  # dispatch second, microseconds dropped
         "status": "pass",
-        "artifacts": [{"path": p} for p in STAGE_FILES["specification"]],
-        "stage_specific": STAGE_SPECIFIC["specification"],
+        "artifacts": [{"path": p} for p in TASK_FILES["specification"]],
+        "task_specific": TASK_SPECIFIC["specification"],
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     r = run_json(
@@ -960,15 +959,15 @@ def test_reap_unparseable_produced_at_blocked(tmp_path, monkeypatch):
     write_file(module, "intent/brainstorm.md", "b1")
     d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "specification")
     workdir = d["workdir"]
-    for rel, content in STAGE_FILES["specification"].items():
+    for rel, content in TASK_FILES["specification"].items():
         write_file(module, f"{workdir}/{rel}", content)
     result = {
-        "stage": "specification",
+        "task": "specification",
         "module": module,
         "produced_at": "yesterday-ish",  # schema-legal string, not a timestamp
         "status": "pass",
-        "artifacts": [{"path": p} for p in STAGE_FILES["specification"]],
-        "stage_specific": STAGE_SPECIFIC["specification"],
+        "artifacts": [{"path": p} for p in TASK_FILES["specification"]],
+        "task_specific": TASK_SPECIFIC["specification"],
     }
     write_file(module, f"{workdir}/result.json", json.dumps(result))
     r = run_json(
@@ -1042,9 +1041,9 @@ def test_dispatch_injects_no_upstream_byte_copy(tmp_path, monkeypatch):
     # each taken through a real dispatch+result+reap (mirrors dispatch_write_reap /
     # build_full_chain) so their outcomes are recorded and rule_available sees them.
     write_file("m", "intent/brainstorm.md", "bs")
-    dispatch_write_reap(tmp_path, "m", "specification", STAGE_FILES["specification"])
-    dispatch_write_reap(tmp_path, "m", "rtl-design", STAGE_FILES["rtl-design"])
-    dispatch_write_reap(tmp_path, "m", "lint-cdc", STAGE_FILES["lint-cdc"])
+    dispatch_write_reap(tmp_path, "m", "specification", TASK_FILES["specification"])
+    dispatch_write_reap(tmp_path, "m", "rtl-design", TASK_FILES["rtl-design"])
+    dispatch_write_reap(tmp_path, "m", "lint-cdc", TASK_FILES["lint-cdc"])
     r = run_json(
         tmp_path,
         "dispatch",
@@ -1107,7 +1106,7 @@ def test_a_read_only_verb_freezes_the_intent_tree(tmp_path, monkeypatch):
     ref = Path(module) / "intent/reference/model.py"
     assert ref.stat().st_mode & 0o200
     reply = run_json(tmp_path, "status", "--workspace", module)
-    assert reply["stages"]["specification"] == "missing"
+    assert reply["tasks"]["specification"] == "missing"
     for path in (ref, ref.parent, Path(module) / "intent"):
         assert not path.stat().st_mode & 0o200
 
@@ -1231,7 +1230,7 @@ def test_reap_reports_non_object_result_schema_error(tmp_path):
     assert store.read_events(str(module))[-1]["reason"] == reply["reason"]
 
 
-@pytest.mark.parametrize("source", ["stage", "triage", "decision"])
+@pytest.mark.parametrize("source", ["task", "triage", "decision"])
 def test_cli_local_tb_repair_preserves_upstream_and_resumes(
     tmp_path, monkeypatch, source
 ):
@@ -1243,19 +1242,19 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
     before = facts.fingerprint(upstream)
     d = run_json(tmp_path, "dispatch", "--workspace", module, "--rule", "simulation")
     result = {
-        "stage": "simulation",
+        "task": "simulation",
         "produced_at": utc_timestamp(),
         "status": "fail",
         "artifacts": [
-            {"path": p} for p in [*STAGE_FILES["simulation"], "tb/uvm/check.sv"]
+            {"path": p} for p in [*TASK_FILES["simulation"], "tb/uvm/check.sv"]
         ],
-        "stage_specific": {
+        "task_specific": {
             "fix_owner": "simulation",
             "fail_reason": "VCS syntax error: endend in the simulation-owned checker",
         },
     }
-    if source != "stage":
-        result["stage_specific"].pop("fix_owner")
+    if source != "task":
+        result["task_specific"].pop("fix_owner")
     write_file(module, d["workdir"] + "/tb/uvm/check.sv", "endend\n")
     write_file(module, d["workdir"] + "/result.json", json.dumps(result))
     assert (
@@ -1277,7 +1276,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
             module,
             triage["workdir"],
             status="pass",
-            stage_specific={
+            task_specific={
                 "findings": [
                     {
                         "anchor": "tb/uvm/check.sv:1",
@@ -1331,7 +1330,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
     assert any(f"runs/{d['run']}/result.json" in p for p in dispatch["caused_by"])
     assert run_json(tmp_path, "decide", "--workspace", module)["action"] == "YIELD"
     write_file(module, repair["workdir"] + "/tb/uvm/check.sv", "// repaired checker\n")
-    result.update(status="pass", produced_at=utc_timestamp(), stage_specific={})
+    result.update(status="pass", produced_at=utc_timestamp(), task_specific={})
     write_file(module, repair["workdir"] + "/result.json", json.dumps(result))
     assert (
         run_json(
@@ -1347,7 +1346,7 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         == "pass"
     )
     status = run_json(tmp_path, "status", "--workspace", module)
-    assert status["stages"]["simulation"] == "valid"
+    assert status["tasks"]["simulation"] == "valid"
     assert facts.fingerprint(upstream) == before
     assert run_json(tmp_path, "decide", "--workspace", module)["action"] != "ESCALATE"
 
@@ -1427,7 +1426,7 @@ def test_triage_recollection_completes_interrupted_diagnosis_recording(
         module,
         d["workdir"],
         status="pass",
-        stage_specific={
+        task_specific={
             "findings": [
                 {
                     "anchor": "a.v:1",

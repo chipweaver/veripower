@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line operations for the power stage."""
+"""Command-line operations for the power task."""
 
 import argparse
 import os
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="power", description="power-analysis-stage CLI"
+        prog="power", description="power-analysis-task CLI"
     )
     subcommands = parser.add_subparsers(dest="cmd", required=True)
 

@@ -1,6 +1,6 @@
 ---
 name: env-precheck
-description: Use when checking whether this machine's Python, EDA tools and licenses can actually run VeriPower's stages; not for any pipeline stage, module state, or design work.
+description: Use when checking whether this machine's Python, EDA tools and licenses can actually run VeriPower's tasks; not for any pipeline task, module state, or design work.
 ---
 
 # Environment Pre-check
@@ -17,7 +17,7 @@ of it, and `timeout` every probe: an unreachable license server hangs the tool.
 
 ## 2. Smoke
 
-Presence is not a checkout. Ask which stages to cover, then per row write the smallest input that
+Presence is not a checkout. Ask which tasks to cover, then per row write the smallest input that
 forces the checkout and run it in a temp dir. A row passes iff it produces the file below — a
 tool that took the license and did nothing still exits 0.
 
@@ -37,7 +37,7 @@ compile time. A row whose tool or variable already failed §1 is skipped, not fa
 
 ## 3. Report
 
-Per row: pass or fail, and the stages it costs. Close with the stage list runnable now.
+Per row: pass or fail, and the tasks it costs. Close with the task list runnable now.
 
 - `lmstat` explains, the smoke decides: a feature the server lists can still fail to check out,
   and lmstat missing or timing out is not a failure.

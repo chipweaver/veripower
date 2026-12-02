@@ -11,9 +11,9 @@ A proposed implementation, existing artifact or earlier decision is not proof of
 In particular, authorization to change acceptance does not establish unreachability or erase
 contrary measurements.
 
-Write `{workdir}/spec-review/findings/<name>.md`, using the name supplied by the stage owner.
+Write `{workdir}/spec-review/findings/<name>.md`, using the name supplied by the task owner.
 State each finding's evidence, requirement and acceptance impact. Separate factual errors, missing
-evidence and choices requiring a decision. Report relevant contradictions even if another stage
+evidence and choices requiring a decision. Report relevant contradictions even if another task
 must repair them. Reassess repairs and challenges on their evidence.
 
 Do not edit reviewed artifacts or dispatch further work. Return `STATUS: DONE` and the findings

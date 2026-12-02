@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate declared references between requirements, boundary and check hints.
 
-Errors identify inconsistent or missing inputs. The stage owner determines which input
+Errors identify inconsistent or missing inputs. The task owner determines which input
 is wrong from the task evidence; a nonzero exit does not determine the repair owner.
 Finalize repeats this check on the artifacts being delivered. Structural consistency
 alone does not establish that a requirement or observation is correct.

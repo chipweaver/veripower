@@ -1,4 +1,4 @@
-"""Stage results appear only after a complete JSON document has been written."""
+"""Task results appear only after a complete JSON document has been written."""
 
 import importlib
 import json
@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.parametrize(
-    ("stage", "package", "arguments"),
+    ("task", "package", "arguments"),
     [
         ("specification", "spec", {}),
         ("simulation-plan", "simplan", {"spec_workdir": None}),
@@ -24,16 +24,16 @@ ROOT = Path(__file__).resolve().parents[2]
     ],
 )
 def test_result_json_written_atomically(
-    tmp_path, monkeypatch, stage, package, arguments
+    tmp_path, monkeypatch, task, package, arguments
 ):
-    monkeypatch.syspath_prepend(str(ROOT / "skills" / stage / "scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / "skills" / task / "scripts"))
     result_module = importlib.import_module(f"{package}.result")
     result_path = tmp_path / "result.json"
     result_path.write_text(json.dumps({"previous": True}))
-    if stage == "specification":
+    if task == "specification":
         (tmp_path / "manifest.json").write_text(json.dumps({"module": "dut"}))
     arguments = {**arguments, "fail_reason": "The assigned work is incomplete"}
-    if stage == "simulation-triage":
+    if task == "simulation-triage":
         analysis_path = tmp_path / "diagnosis.json"
         analysis_path.write_text(
             json.dumps({"findings": [], "reason": "More evidence is needed"})
@@ -48,10 +48,8 @@ def test_result_json_written_atomically(
         assert source != result_path and source.parent == result_path.parent
         assert not result_path.exists()
         document = json.loads(source.read_text())
-        assert document["stage"] == stage
-        assert document["status"] == (
-            "pass" if stage == "simulation-triage" else "fail"
-        )
+        assert document["task"] == task
+        assert document["status"] == ("pass" if task == "simulation-triage" else "fail")
         published.append(document)
         return replace(source, target)
 

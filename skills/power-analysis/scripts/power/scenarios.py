@@ -1,4 +1,4 @@
-"""Read the power stage's own experiment identifiers."""
+"""Read the power task's own experiment identifiers."""
 
 import json
 import re

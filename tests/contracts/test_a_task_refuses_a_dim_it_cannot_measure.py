@@ -1,15 +1,15 @@
-"""A stage refuses a bound it cannot measure, and says which.
+"""A task refuses a bound it cannot measure, and says which.
 
-A ledger row names a dimension; the stage that judges it names the number it reads. Nothing
-guaranteed the two were the same quantity, and the stages disagreed about what to do when
+A ledger row names a dimension; the task that judges it names the number it reads. Nothing
+guaranteed the two were the same quantity, and the tasks disagreed about what to do when
 handed a dim they do not measure: simulation refused, synthesis raised a KeyError, and
 power-analysis never looked at the dim at all — a row asking for an area bound was judged
 `met: true, actual: 1.759` against a reading in milliwatts, at exit 0.
 
 The one thing keeping the other three correct was a table in a fourth skill
 (`spec/sidecar.py:TARGET_DIMS`), which had already drifted: it listed no dimension for
-timing-analysis, though PrimeTime reports slack natively. Each stage now owns the fact,
-because each stage is the only party that both declares and implements its own measurement.
+timing-analysis, though PrimeTime reports slack natively. Each task now owns the fact,
+because each task is the only party that both declares and implements its own measurement.
 """
 
 import json
@@ -22,19 +22,19 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def load_requirements_module(stage: str, pkg: str):
-    sys.path.insert(0, str(ROOT / "skills" / stage / "scripts"))
+def load_requirements_module(task: str, pkg: str):
+    sys.path.insert(0, str(ROOT / "skills" / task / "scripts"))
     return __import__(f"{pkg}.requirements", fromlist=["requirements"])
 
 
 @pytest.mark.parametrize(
-    "stage,pkg", [("timing-analysis", "timing"), ("lint-cdc", "lintcdc")]
+    "task,pkg", [("timing-analysis", "timing"), ("lint-cdc", "lintcdc")]
 )
-def test_stages_refuse_an_unsupported_bounded_dimension(tmp_path, stage, pkg):
-    rq = load_requirements_module(stage, pkg)
+def test_tasks_refuse_an_unsupported_bounded_dimension(tmp_path, task, pkg):
+    rq = load_requirements_module(task, pkg)
     row = {
         "id": "R-X",
-        "judge": stage,
+        "judge": task,
         "target": {"dim": "power_mw", "op": "<=", "value": 5},
     }
     (tmp_path / "requirements.json").write_text(json.dumps([row]))
@@ -78,7 +78,7 @@ def test_power_refuses_a_dim_it_does_not_measure(tmp_path):
 
 
 def test_every_verdict_names_its_measurement():
-    # The envelope requires it, so a stage that forgets costs the round a blocked outcome
+    # The envelope requires it, so a task that forgets costs the round a blocked outcome
     # rather than a routable one.
     env = json.loads(
         (ROOT / "framework/references/schemas/envelope.schema.json").read_text()
@@ -88,8 +88,8 @@ def test_every_verdict_names_its_measurement():
 
 def test_the_ledger_does_not_enumerate_the_dims_again():
     # The table this replaced was one of three copies; the ledger schema held another, as an
-    # enum plus a per-stage sentence in its description. A dim list here is a home that cannot
-    # be kept true, because the stage is the only party that knows what it reads.
+    # enum plus a per-task sentence in its description. A dim list here is a home that cannot
+    # be kept true, because the task is the only party that knows what it reads.
     schema = json.loads(
         (ROOT / "skills/specification/references/requirements.schema.json").read_text()
     )

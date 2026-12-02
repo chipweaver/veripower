@@ -63,16 +63,16 @@ def finalize(workdir, fail_reason=None, fix_owner=None) -> int:
                     "rtl-files.json names files that are not in the workdir: "
                     + ", ".join(missing_sources)
                 )
-        stage_specific = {"fail_reason": fail_reason} if fail_reason else {}
+        task_specific = {"fail_reason": fail_reason} if fail_reason else {}
         if fail_reason and fix_owner:
-            stage_specific["fix_owner"] = fix_owner
+            task_specific["fix_owner"] = fix_owner
         result = {
-            "stage": "rtl-design",
+            "task": "rtl-design",
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": "fail" if fail_reason else "pass",
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
             "artifacts": [
                 {"path": name}
                 for name in (

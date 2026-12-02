@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line operations for the simtriage stage."""
+"""Command-line operations for the simtriage task."""
 
 import argparse
 import os
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="simtriage", description="simulation-triage-stage CLI"
+        prog="simtriage", description="simulation-triage-task CLI"
     )
     subcommands = parser.add_subparsers(dest="cmd", required=True)
 

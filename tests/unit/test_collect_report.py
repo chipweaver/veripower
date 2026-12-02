@@ -86,8 +86,8 @@ COLLISION = hdr(2, 0, 2, 0) + (
 )
 
 
-def stage(root, body, stage_path="cdc/cdc_verify_struct/spyglass"):
-    d = root / "spyglass_work" / stage_path
+def write_report(root, body, report_path="cdc/cdc_verify_struct/spyglass"):
+    d = root / "spyglass_work" / report_path
     d.mkdir(parents=True, exist_ok=True)
     (d / "moresimple.rpt").write_text(body)
     (root / "env.sh").write_text('export TOP="${TOP:-spi_master}"\n')
@@ -97,7 +97,7 @@ def stage(root, body, stage_path="cdc/cdc_verify_struct/spyglass"):
 def test_waived_messages_and_reasons_travel_in_the_existing_report(
     tmp_path, duplicates
 ):
-    stage(tmp_path, hdr(1, 1, 0, 0))
+    write_report(tmp_path, hdr(1, 1, 0, 0))
     source = cr.locate("cdc", tmp_path / "spyglass_work")
     row = "[4] W240 Warning work with spaces/core.v 1 10 Input is unused\n"
     waiver = hdr(1, 1, 0, 0) + "Waiver comment : See design rationale.\n" + row
@@ -115,7 +115,7 @@ def test_waived_messages_and_reasons_travel_in_the_existing_report(
 def test_incomplete_waiver_evidence_does_not_publish_a_clean_summary(
     tmp_path, evidence
 ):
-    stage(tmp_path, hdr(1, 1, 0, 0))
+    write_report(tmp_path, hdr(1, 1, 0, 0))
     source = cr.locate("cdc", tmp_path / "spyglass_work")
     for name in ("cdc-report.txt", "cdc-violations.json"):
         (tmp_path / name).write_text("old success")
@@ -128,7 +128,7 @@ def test_incomplete_waiver_evidence_does_not_publish_a_clean_summary(
 
 
 def test_zero_waived_messages_do_not_require_a_waiver_report(tmp_path):
-    stage(tmp_path, CLEAN)
+    write_report(tmp_path, CLEAN)
     assert cr.run("cdc", tmp_path) == 0
 
 
@@ -157,14 +157,14 @@ def test_sev_substring_classifies_compound_tokens():
 def test_sev_maps_the_starc_mandatory_token():
     # STARC rules report their policy level in the severity column: a violation of a
     # Mandatory rule reads "Mandatory", not "Error". Left unmapped it returns None and the
-    # whole report is rejected as unparseable, which blocks the stage on a clean run.
+    # whole report is rejected as unparseable, which blocks the task on a clean run.
     assert cr.normalize_severity("Mandatory") == "error"
 
 
-def test_sev_maps_the_syntax_token_this_stage_exists_to_report():
+def test_sev_maps_the_syntax_token_this_task_exists_to_report():
     # An STX_* row reports "Syntax", which carries none of the substrings above.
     # Unmapped it rejected the whole report as unparseable — on RTL that would not
-    # parse, which is the finding this stage most needs to render. Verbatim from a
+    # parse, which is the finding this task most needs to render. Verbatim from a
     # SpyGlass vL-2016.06 lint_rtl run over ChipVerilog's or1200.
     row = (
         "[2]      STX_VE_481           Syntax      or1200_ctrl.v     241     1     "
@@ -211,7 +211,7 @@ def test_main_rejects_bad_arg_exit2():
 
 # ── run() exit-code contract ─────────────────────────────────────────────────
 def test_run_clean_exit0(tmp_path):
-    stage(tmp_path, CLEAN)
+    write_report(tmp_path, CLEAN)
     assert cr.run("cdc", tmp_path) == 0
     data = json.loads((tmp_path / "cdc-violations.json").read_text())
     assert data["counts"] == {"error": 0, "warning": 0, "info": 0}
@@ -221,7 +221,7 @@ def test_run_clean_exit0(tmp_path):
 
 
 def test_run_mixed_exit0(tmp_path):
-    stage(tmp_path, MIXED)
+    write_report(tmp_path, MIXED)
     assert cr.run("cdc", tmp_path) == 0
     data = json.loads((tmp_path / "cdc-violations.json").read_text())
     assert data["counts"] == {"error": 2, "warning": 1, "info": 1}
@@ -242,43 +242,43 @@ def test_run_missing_exit1(tmp_path):
 
 
 def test_run_no_header_exit3(tmp_path):
-    stage(tmp_path, NO_HEADER)
+    write_report(tmp_path, NO_HEADER)
     assert cr.run("cdc", tmp_path) == 3
     assert not (tmp_path / "cdc-violations.json").exists()
 
 
 def test_run_parse_gap_exit3(tmp_path):
-    stage(tmp_path, PARSE_GAP)
+    write_report(tmp_path, PARSE_GAP)
     assert cr.run("cdc", tmp_path) == 3
     assert not (tmp_path / "cdc-violations.json").exists()
 
 
 def test_run_unknown_severity_exit3(tmp_path):
-    stage(tmp_path, UNKNOWN_SEV)
+    write_report(tmp_path, UNKNOWN_SEV)
     assert cr.run("cdc", tmp_path) == 3
     assert not (tmp_path / "cdc-violations.json").exists()
 
 
 def test_run_count_mismatch_exit3(tmp_path):
-    stage(tmp_path, COUNT_MISMATCH)
+    write_report(tmp_path, COUNT_MISMATCH)
     assert cr.run("cdc", tmp_path) == 3
     assert not (tmp_path / "cdc-violations.json").exists()
 
 
 def test_run_header_integrity_exit3(tmp_path):
-    stage(tmp_path, INTEGRITY)
+    write_report(tmp_path, INTEGRITY)
     assert cr.run("cdc", tmp_path) == 3
     assert not (tmp_path / "cdc-violations.json").exists()
 
 
 def test_run_overlimit_exit3(tmp_path):
-    stage(tmp_path, OVERLIMIT)
+    write_report(tmp_path, OVERLIMIT)
     assert cr.run("cdc", tmp_path) == 3
     assert not (tmp_path / "cdc-violations.json").exists()
 
 
 def test_run_removes_stale_on_failure(tmp_path):
-    stage(tmp_path, CLEAN)
+    write_report(tmp_path, CLEAN)
     assert cr.run("cdc", tmp_path) == 0
     src = tmp_path / "spyglass_work/cdc/cdc_verify_struct/spyglass/moresimple.rpt"
     src.write_text(NO_HEADER)
@@ -287,7 +287,7 @@ def test_run_removes_stale_on_failure(tmp_path):
 
 
 def test_run_location_precedence_verify_struct_wins(tmp_path):
-    stage(tmp_path, MIXED, "cdc/cdc_verify_struct/spyglass")
+    write_report(tmp_path, MIXED, "cdc/cdc_verify_struct/spyglass")
     setup = tmp_path / "spyglass_work/cdc/cdc_setup/spyglass"
     setup.mkdir(parents=True)
     (setup / "cdc_setup.rpt").write_text(CLEAN)
@@ -297,7 +297,7 @@ def test_run_location_precedence_verify_struct_wins(tmp_path):
 
 @pytest.mark.parametrize("goal", ["cdc_setup", "cdc_setup_check"])
 def test_setup_only_cannot_publish_cdc_verdict_inputs(tmp_path, goal):
-    stage(tmp_path, CLEAN, f"top/cdc/{goal}/spyglass_reports")
+    write_report(tmp_path, CLEAN, f"top/cdc/{goal}/spyglass_reports")
     source = tmp_path / f"spyglass_work/top/cdc/{goal}/spyglass_reports/moresimple.rpt"
     for name in ("cdc-report.txt", "cdc-violations.json"):
         (tmp_path / name).write_text("previous result")
@@ -327,7 +327,7 @@ def test_structural_report_and_waivers_survive_both_native_locations(
         aliases.mkdir(parents=True)
         for name in ("moresimple.rpt", "waiver.rpt"):
             (aliases / name).symlink_to(report_dir / name)
-    stage(tmp_path, MIXED, "project/core/cdc/cdc_setup/spyglass_reports")
+    write_report(tmp_path, MIXED, "project/core/cdc/cdc_setup/spyglass_reports")
 
     assert cr.run("cdc", tmp_path) == 0
     data = json.loads((tmp_path / "cdc-violations.json").read_text())

@@ -1,4 +1,4 @@
-"""Read the authored JSON sidecars this stage emits — validating on the way in.
+"""Read the authored JSON sidecars this task emits — validating on the way in.
 
 The transcriber authors requirements.json; the decomposer authors clocks.json and top-io.json;
 a third sub-Task authors check-hints.json. Every read goes through `read_sidecar`, so a
@@ -69,11 +69,11 @@ def base_name_rule(doc) -> list[dict]:
     return out
 
 
-# The dims a judging stage's script compares; every other judge takes no target.
+# The dims a judging task's script compares; every other judge takes no target.
 def requirements_rule(doc) -> list[dict]:
     """What the ledger's schema cannot say: ids are unique; a scenario only qualifies
     power_mw; a value is finite (which dim a judge can compare is the judge's own fact, refused
-    by the stage that would have to measure it) (`json.loads` accepts NaN / Infinity and `type: number` admits them, and a NaN
+    by the task that would have to measure it) (`json.loads` accepts NaN / Infinity and `type: number` admits them, and a NaN
     bound makes every comparison false — a gate silently disarmed)."""
     out: list[dict] = []
     if not isinstance(doc, list):

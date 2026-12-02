@@ -56,9 +56,9 @@ accepted findings in `plan-review/decisions.md`, identifying the decision and it
 do not present an agent decision as the user's words. Present the plan and review paths with any
 decision the user still needs to make.
 
-## Close the stage
+## Close the task
 
-Finalize after completing this stage's work or when an unresolved issue must return to the caller:
+Finalize after completing this task's work or when an unresolved issue must return to the caller:
 
 ```bash
 python3 <skill>/scripts/simplan/__main__.py finalize \

@@ -7,11 +7,11 @@ whole obligation, including its conditions and exceptions; several hints may nam
 Coverage targets are compared by the report parser instead.
 
 Check assignments against the task if they would omit required behavior. Correct a mistaken
-assignment or observation rather than treating a stage label as permission to ignore a requirement.
+assignment or observation rather than treating a task label as permission to ignore a requirement.
 The cross-reference check validates the resulting IDs and assignments, not their engineering truth.
 
 Prefer observations at the top boundary. If those cannot distinguish the required behavior,
-explain the need for an internal observation in the hint and account for the implementation stage
+explain the need for an internal observation in the hint and account for the implementation task
 still owning the module split. Expected values come from the task's reference, not the DUT.
 
 Return STATUS: DONE with the output path, or STATUS: BLOCKED with what prevented completion.

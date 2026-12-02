@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line operations for the simplan stage."""
+"""Command-line operations for the simplan task."""
 
 import argparse
 import os
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="simplan", description="simulation-plan-stage CLI"
+        prog="simplan", description="simulation-plan-task CLI"
     )
     subcommands = parser.add_subparsers(dest="cmd", required=True)
 
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--fail-reason",
         default=None,
         help="the one-line reason this round could not deliver; its presence is the failure. "
-        "Absent = the stage delivered what it owes",
+        "Absent = the task delivered what it owes",
     )
     command_parser.add_argument(
         "--fix-owner",

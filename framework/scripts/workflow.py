@@ -1,4 +1,4 @@
-"""Stage selection and its composition over the complete component registry."""
+"""Task selection and its composition over the complete component registry."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ def validate_targets(targets) -> list[str]:
         or not targets
         or not all(isinstance(name, str) for name in targets)
     ):
-        raise ValueError("targets must be a non-empty list of stage names")
-    unknown = set(targets) - set(rules.stages())
+        raise ValueError("targets must be a non-empty list of task names")
+    unknown = set(targets) - set(rules.proof_tasks())
     if unknown:
-        raise ValueError(f"targets do not name engineering stages: {sorted(unknown)}")
+        raise ValueError(f"targets do not name engineering tasks: {sorted(unknown)}")
     return sorted(set(targets))
 
 

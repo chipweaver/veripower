@@ -228,7 +228,7 @@ try:
     )
     parent = [b for b in requests if "VERIPOWER_PARENT" in json.dumps(b)]
     assert any(
-        "VeriPower: if you just launched a stage executor" in json.dumps(b)
+        "VeriPower: if you just launched a task executor" in json.dumps(b)
         for b in parent
     )
     assert (ROOT / "executed").exists() == (POLICY == "allow")

@@ -24,7 +24,7 @@ def test_cli_no_verb_exits_2():
     assert run().returncode == 2
 
 
-def test_requirements_helper_keeps_only_the_rows_this_stage_judges(tmp_path):
+def test_requirements_helper_keeps_only_the_rows_this_task_judges(tmp_path):
     import json
     import sys
 

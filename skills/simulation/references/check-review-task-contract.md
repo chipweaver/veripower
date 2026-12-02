@@ -9,7 +9,7 @@ Check both the prediction and the stimulus/observation path. Use numerical, tran
 accuracy as the requirement demands; an expected value must have an independent basis. Confirm
 that a detected mismatch causes a failed test, not just an informational message.
 
-The materialization gate checks files and placeholders, and other stages perform their own tool
+The materialization gate checks files and placeholders, and other tasks perform their own tool
 analyses. Those responsibilities do not make a concrete defect you discover unreportable. Explain
 its effect and likely owner without pretending to have performed an unrelated analysis.
 
@@ -19,7 +19,7 @@ blocking. Preferences and unmeasured risks should be distinguished from demonstr
 A supplied diagnosis or earlier label does not replace this assessment.
 
 The existing finalizer recognizes a `##` finding heading ending in `BLOCKING`; retain that marker
-while the finding is unresolved. The rest of the report is ordinary prose. The stage owner reads
+while the finding is unresolved. The rest of the report is ordinary prose. The task owner reads
 all findings and may challenge their basis. Reassess a repair or challenge against evidence and
 record why a finding is resolved; do not merely remove its marker to permit closure.
 

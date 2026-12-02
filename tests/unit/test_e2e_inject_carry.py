@@ -1,15 +1,15 @@
 """End-to-end validation: the kernel CLI drives real
 dispatch -> execute -> reap -> promote rounds under inject+carry for (1) the
 richest AUTHOR (rtl-design, which self-carries its own prior round into a
-fresh workdir) and (2) a TRANSFORMER spanning four upstream stages
+fresh workdir) and (2) a TRANSFORMER spanning four upstream tasks
 (power-analysis), plus (3) the "relocation invariance" behavioral proof (the REAL
 criterion, not just token-absence): move the whole canonical
 tree wholesale and the consumer still re-anchors, because it re-reads
-`dispatch.json` every round instead of trusting a baked cross-stage path.
+`dispatch.json` every round instead of trusting a baked cross-task path.
 
 Model: test_kernel_cli.py's `run_json`/`dispatch_write_reap` subprocess idiom
-(same per-stage minimal schema-valid `stage_specific`/output-file sets), scoped
-here to only the stages these three tests need (specification, simulation-plan,
+(same per-task minimal schema-valid `task_specific`/output-file sets), scoped
+here to only the tasks these three tests need (specification, simulation-plan,
 rtl-design, synthesis, simulation, power-analysis).
 """
 
@@ -56,10 +56,10 @@ def write_file(tree_root, module, rel, content):
     return p
 
 
-# Minimal pass-valid stage_specific per stage used here — exactly the per-stage
-# schema's status=pass conditional requirements (skills/<stage>/references/
+# Minimal pass-valid task_specific per task used here — exactly the per-task
+# schema's status=pass conditional requirements (skills/<task>/references/
 # result.schema.json), so reap-time schema validation genuinely passes.
-STAGE_SPECIFIC = {
+TASK_SPECIFIC = {
     "specification": {"top_module": "top"},
     "simulation-plan": {},
     "rtl-design": {},
@@ -75,9 +75,9 @@ STAGE_SPECIFIC = {
     },
 }
 
-# Minimal declared-output set per stage: exactly the files downstream rules'
+# Minimal declared-output set per task: exactly the files downstream rules'
 # own `inputs` selectors reference (per rules.RULES).
-STAGE_FILES = {
+TASK_FILES = {
     "specification": {
         "design.md": "design v1",
         "manifest.json": "{}",
@@ -141,12 +141,12 @@ def dispatch_write_reap(tree_root, module, rule, files):
     for rel, content in files.items():
         write_file(tree_root, module, f"{workdir}/{rel}", content)
     result = {
-        "stage": rule,
+        "task": rule,
         "module": module,
         "produced_at": utc_timestamp(),
         "status": "pass",
         "artifacts": [{"path": p} for p in files],
-        "stage_specific": STAGE_SPECIFIC[rule],
+        "task_specific": TASK_SPECIFIC[rule],
     }
     write_file(tree_root, module, f"{workdir}/result.json", json.dumps(result))
     return run_json(
@@ -159,12 +159,12 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
     # 1. seed upstream canonical (specification products) + the intent tree
     write_file(tmp_path, module, "intent/brainstorm.md", "b1")
     spec = dispatch_write_reap(
-        tmp_path, module, "specification", STAGE_FILES["specification"]
+        tmp_path, module, "specification", TASK_FILES["specification"]
     )
     assert spec["ok"] is True and spec["verdict"] == "pass", spec
 
     # 2. dispatch rtl-design -> dispatch.json's design and manifest both
-    # resolve to the SAME producer (specification) stage root, absolute.
+    # resolve to the SAME producer (specification) task root, absolute.
     d1 = run_json(
         tmp_path,
         "dispatch",
@@ -182,15 +182,15 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
 
     # 3. write a schema-valid rtl result.json in the workdir, reap -> verdict
     # pass, promote
-    for rel, content in STAGE_FILES["rtl-design"].items():
+    for rel, content in TASK_FILES["rtl-design"].items():
         write_file(tmp_path, module, f"{d1['workdir']}/{rel}", content)
     result1 = {
-        "stage": "rtl-design",
+        "task": "rtl-design",
         "module": module,
         "produced_at": utc_timestamp(),
         "status": "pass",
-        "artifacts": [{"path": p} for p in STAGE_FILES["rtl-design"]],
-        "stage_specific": STAGE_SPECIFIC["rtl-design"],
+        "artifacts": [{"path": p} for p in TASK_FILES["rtl-design"]],
+        "task_specific": TASK_SPECIFIC["rtl-design"],
     }
     write_file(tmp_path, module, f"{d1['workdir']}/result.json", json.dumps(result1))
     r1 = run_json(
@@ -205,7 +205,7 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
     )
     assert r1 == {"ok": True, "rule": "rtl-design", "run": d1["run"], "verdict": "pass"}
     canonical = tmp_path / module / "Design" / "rtl-design"
-    assert (canonical / "src/top.v").read_text() == STAGE_FILES["rtl-design"][
+    assert (canonical / "src/top.v").read_text() == TASK_FILES["rtl-design"][
         "src/top.v"
     ]
 
@@ -221,11 +221,11 @@ def test_rtl_author_dispatch_reap_promote_green(tmp_path):
     )
     assert d2["ok"] is True and d2["run"] == d1["run"] + 1
     wd2 = tmp_path / module / d2["workdir"]
-    assert (wd2 / "src/top.v").read_text() == STAGE_FILES["rtl-design"]["src/top.v"]
-    assert (wd2 / "rtl-files.json").read_text() == STAGE_FILES["rtl-design"][
+    assert (wd2 / "src/top.v").read_text() == TASK_FILES["rtl-design"]["src/top.v"]
+    assert (wd2 / "rtl-files.json").read_text() == TASK_FILES["rtl-design"][
         "rtl-files.json"
     ]
-    assert (wd2 / "constraint-annotations.json").read_text() == STAGE_FILES[
+    assert (wd2 / "constraint-annotations.json").read_text() == TASK_FILES[
         "rtl-design"
     ]["constraint-annotations.json"]
 
@@ -242,18 +242,18 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     # seed synthesis (netlist) + simulation (tb_env) + simulation-plan
     # (scaffold) + spec (ppa) canonical, each through a real dispatch+reap
     for rule, files in (
-        ("specification", STAGE_FILES["specification"]),
+        ("specification", TASK_FILES["specification"]),
         ("simulation-plan", simplan_files),
-        ("rtl-design", STAGE_FILES["rtl-design"]),
-        ("lint-cdc", STAGE_FILES["lint-cdc"]),
-        ("synthesis", STAGE_FILES["synthesis"]),
-        ("simulation", STAGE_FILES["simulation"]),
+        ("rtl-design", TASK_FILES["rtl-design"]),
+        ("lint-cdc", TASK_FILES["lint-cdc"]),
+        ("synthesis", TASK_FILES["synthesis"]),
+        ("simulation", TASK_FILES["simulation"]),
     ):
         outcome = dispatch_write_reap(tmp_path, module, rule, files)
         assert outcome["ok"] is True and outcome["verdict"] == "pass", outcome
 
     # dispatch power-analysis -> dispatch.json spans all four keys as absolute
-    # stage roots
+    # task roots
     d = run_json(
         tmp_path,
         "dispatch",
@@ -275,7 +275,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
 
     # EXECUTE: the real power bootstrap script, reading the kernel-injected
     # dispatch.json exactly as a real task dispatch would -> env.sh's *_DIR
-    # substitutions are absolute stage roots, no relpath climb.
+    # substitutions are absolute task roots, no relpath climb.
     br = subprocess.run(
         [
             sys.executable,
@@ -297,7 +297,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     assert "/../" not in env_sh  # no relpath climb regardless of workdir depth
 
     # reap -> promote green
-    for rel, content in STAGE_FILES["power-analysis"].items():
+    for rel, content in TASK_FILES["power-analysis"].items():
         write_file(tmp_path, module, f"{d['workdir']}/{rel}", content)
     authored = {
         "experiment/run.sh": "echo authored\n",
@@ -308,12 +308,12 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
         write_file(tmp_path, module, f"{d['workdir']}/{rel}", content)
     (wd / "experiment/run.sh").chmod(0o755)
     result = {
-        "stage": "power-analysis",
+        "task": "power-analysis",
         "module": module,
         "produced_at": utc_timestamp(),
         "status": "pass",
-        "artifacts": [{"path": p} for p in [*STAGE_FILES["power-analysis"], *authored]],
-        "stage_specific": STAGE_SPECIFIC["power-analysis"],
+        "artifacts": [{"path": p} for p in [*TASK_FILES["power-analysis"], *authored]],
+        "task_specific": TASK_SPECIFIC["power-analysis"],
     }
     write_file(tmp_path, module, f"{d['workdir']}/result.json", json.dumps(result))
     r = run_json(
@@ -349,13 +349,13 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
 def test_relocation_invariance_consumer_reanchors(tmp_path):
     # The REAL criterion — not "no relpath token": move canonical
     # wholesale and the consumer still resolves, because it re-reads
-    # dispatch.json each round instead of trusting a baked cross-stage path.
+    # dispatch.json each round instead of trusting a baked cross-task path.
     module = "m"
     tree_a = tmp_path / "a"
     tree_a.mkdir()
     write_file(tree_a, module, "intent/brainstorm.md", "b1")
     for rule in ("specification", "rtl-design", "lint-cdc"):
-        outcome = dispatch_write_reap(tree_a, module, rule, STAGE_FILES[rule])
+        outcome = dispatch_write_reap(tree_a, module, rule, TASK_FILES[rule])
         assert outcome["ok"] is True and outcome["verdict"] == "pass", outcome
 
     # Dispatch synthesis under tree A -> rtl_load.tcl points into A.
@@ -389,15 +389,15 @@ def test_relocation_invariance_consumer_reanchors(tmp_path):
     assert rtl_root_a in tcl_a
 
     # reap synthesis run 1 in A (so it is no longer in-flight) -> promote
-    for rel, content in STAGE_FILES["synthesis"].items():
+    for rel, content in TASK_FILES["synthesis"].items():
         write_file(tree_a, module, f"{d_a['workdir']}/{rel}", content)
     result = {
-        "stage": "synthesis",
+        "task": "synthesis",
         "module": module,
         "produced_at": utc_timestamp(),
         "status": "pass",
-        "artifacts": [{"path": p} for p in STAGE_FILES["synthesis"]],
-        "stage_specific": STAGE_SPECIFIC["synthesis"],
+        "artifacts": [{"path": p} for p in TASK_FILES["synthesis"]],
+        "task_specific": TASK_SPECIFIC["synthesis"],
     }
     write_file(tree_a, module, f"{d_a['workdir']}/result.json", json.dumps(result))
     reap_a = run_json(
@@ -418,7 +418,7 @@ def test_relocation_invariance_consumer_reanchors(tmp_path):
     shutil.copytree(tree_a, tree_b)
 
     # Re-dispatch synthesis THERE -> a fresh run 2 whose write_dispatch
-    # recomputes the rtl stage root against tree B's own cwd.
+    # recomputes the rtl task root against tree B's own cwd.
     d_b = run_json(
         tree_b,
         "dispatch",

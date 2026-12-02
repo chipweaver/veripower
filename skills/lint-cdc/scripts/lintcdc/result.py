@@ -23,7 +23,7 @@ from pathlib import Path
 
 from lintcdc import requirements
 
-STAGE = "lint-cdc"
+TASK = "lint-cdc"
 
 
 GATED = ("error", "warning")
@@ -93,7 +93,7 @@ def enumerate_artifacts(workdir: Path) -> list[dict]:
 
 
 def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None and (not fail_reason.strip()):
         print(
@@ -102,13 +102,13 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
         )
         return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -144,33 +144,31 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
         )
         violations = gated_violations(lint) + gated_violations(cdc)
         if fail_reason or lint is None or cdc is None or lint_bad or cdc_bad:
-            stage_specific: dict = {
+            task_specific: dict = {
                 "tool": tool,
                 "fail_reason": fail_reason or gate_fail_reason(lint, cdc),
             }
             if violations:
-                stage_specific["violations"] = violations
+                task_specific["violations"] = violations
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
             return _write_result(
-                status="fail", stage_specific=stage_specific, artifacts=artifacts
+                status="fail", task_specific=task_specific, artifacts=artifacts
             )
         judged = requirements.merge(rows, [], declared)
         unmet = [entry["id"] for entry in judged if not entry["met"]]
-        stage_specific = {
+        task_specific = {
             "tool": tool,
             "violations": violations,
             "requirements": judged,
         }
         if unmet:
-            stage_specific["fail_reason"] = (
-                f"requirement(s) not met: {', '.join(unmet)}"
-            )
+            task_specific["fail_reason"] = f"requirement(s) not met: {', '.join(unmet)}"
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
         return _write_result(
             status="fail" if unmet else "pass",
-            stage_specific=stage_specific,
+            task_specific=task_specific,
             artifacts=artifacts,
         )
     except (OSError, ValueError) as exc:

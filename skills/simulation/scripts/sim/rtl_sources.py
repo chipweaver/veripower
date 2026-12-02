@@ -2,7 +2,7 @@
 """sim rtl-filelist: generate the workdir's rtl_filelist.f from rtl-files.json.
 
 The RTL file layout is authored upstream as JSON, so this generates the VCS filelist rather
-than rewriting a text one. Paths are anchored at the absolute rtl-design stage root injected
+than rewriting a text one. Paths are anchored at the absolute rtl-design task root injected
 via dispatch.json, not a relpath climb, and `+incdir+` is written here and nowhere else.
 Private to the bootstrap verb."""
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 
 def load_rtl_files(rtl_root) -> dict:
-    """rtl-files.json from the injected rtl-design stage root. Indexed, not checked for
+    """rtl-files.json from the injected rtl-design task root. Indexed, not checked for
     existence: it is a declared input of this rule, and the kernel refuses to dispatch until
     rtl-design's latest outcome has recorded it with a fingerprint matching disk (a deleted
     file fingerprints as `unknown`, which never matches). Not validated either, for the reason

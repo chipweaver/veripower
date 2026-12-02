@@ -95,13 +95,13 @@ def validate_envelope(env: dict) -> None:
     env_schema = json.loads(
         (ROOT / "framework/references/schemas/envelope.schema.json").read_text()
     )
-    stage_schema = json.loads(
+    task_schema = json.loads(
         (ROOT / "skills/specification/references/result.schema.json").read_text()
     )
     registry = Registry().with_resource(
         ENVELOPE_URI, Resource.from_contents(env_schema)
     )
-    Draft202012Validator(stage_schema, registry=registry).validate(
+    Draft202012Validator(task_schema, registry=registry).validate(
         env
     )  # raises on invalid
 
@@ -110,9 +110,9 @@ def test_finalize_pass_lean_shape(tmp_path):
     wd = spec_workdir(tmp_path)
     assert result.finalize(wd) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "specification"
+    assert env["task"] == "specification"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert ss == {}  # lean: the review is prose, the ledger a sidecar
     assert {"path": "requirements.json"} in env["artifacts"]
     assert (
@@ -123,12 +123,12 @@ def test_finalize_pass_lean_shape(tmp_path):
 
 def test_a_stated_reason_is_the_failure(tmp_path):
     # The status is derived: no separate verdict flag can disagree with the reason, and a
-    # failure nobody can name is not one this stage can record.
+    # failure nobody can name is not one this task can record.
     wd = spec_workdir(tmp_path)
     assert result.finalize(wd, fail_reason="transcribe sub-Task BLOCKED: x") == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["fail_reason"] == "transcribe sub-Task BLOCKED: x"
+    assert env["task_specific"]["fail_reason"] == "transcribe sub-Task BLOCKED: x"
 
     validate_envelope(env)
 
@@ -212,7 +212,7 @@ def test_early_fail_writes_reason_and_carries_artifacts(tmp_path):
     )
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert ss == {"fail_reason": "external reference missing: /x/design.md"}
     paths = {a["path"] for a in env["artifacts"]}
     assert {
@@ -235,7 +235,7 @@ def test_no_reason_is_a_pass(tmp_path):
     assert result.finalize(wd) == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "pass"
-    assert "fail_reason" not in env["stage_specific"]
+    assert "fail_reason" not in env["task_specific"]
 
 
 def test_derivation_failure_on_pass_is_blocked_exit2(tmp_path):

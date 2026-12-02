@@ -450,7 +450,7 @@ def test_container_without_the_entry_document_is_unavailable(tmp_path, monkeypat
 def test_intent_tree_is_unwritable(tmp_path, monkeypatch):
     """The unwritable-input property is enforced by the kernel, not asserted in prose.
 
-    A stage's contract points judges into the intent tree, and a tool that reads a file there
+    A task's contract points judges into the intent tree, and a tool that reads a file there
     can write beside it — importing a delivered model.py leaves a __pycache__. Hashing that
     moved the merkle every proof records, so the module went stale on a tree whose delivered
     files were byte-identical. The write is prevented instead, and unconditionally: gating it

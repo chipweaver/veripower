@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veripower.local/skills/simulation-triage/result.schema.json",
   "title": "simulation-triage result.json contract",
-  "description": "Complete contract for <module>/Verification/simulation-triage/result.json. A completed analysis uses status=pass, including when attribution remains unresolved. One entry per finding: `root_cause` names the rule that must act on THAT finding (the reap mints one diagnosis per distinct value, so one analysis routes to as many owners as it found causes), `anchor` is its fix locus, and `reason` is the argument the fix owner acts on — the fix owner is handed this file and nothing else, so a finding whose reason is absent arrives as a coordinate with no account, and the owner fixes whatever is at that line. An empty findings[] is the only way to say the analysis reached no attribution, and then the top-level `reason` says why. Whatever an experiment produced rides in the envelope's own artifacts[], like every other stage's products.",
+  "description": "Complete contract for <module>/Verification/simulation-triage/result.json. A completed analysis uses status=pass, including when attribution remains unresolved. One entry per finding: `root_cause` names the rule that must act on THAT finding (the reap mints one diagnosis per distinct value, so one analysis routes to as many owners as it found causes), `anchor` is its fix locus, and `reason` is the argument the fix owner acts on — the fix owner is handed this file and nothing else, so a finding whose reason is absent arrives as a coordinate with no account, and the owner fixes whatever is at that line. An empty findings[] is the only way to say the analysis reached no attribution, and then the top-level `reason` says why. Whatever an experiment produced rides in the envelope's own artifacts[], like every other task's products.",
   "allOf": [
     {"$ref": "https://veripower.local/schemas/envelope.schema.json"},
     {
       "properties": {
-        "stage": {"const": "simulation-triage"},
+        "task": {"const": "simulation-triage"},
         "status": {"const": "pass"},
-        "stage_specific": {
+        "task_specific": {
           "type": "object",
           "required": ["findings"],
           "additionalProperties": false,
@@ -37,7 +37,7 @@
           "then": {"required": ["reason"]}
         }
       },
-      "required": ["stage_specific"]
+      "required": ["task_specific"]
     }
   ]
 }

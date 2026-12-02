@@ -303,7 +303,7 @@ def test_run_saif_empty_nulls_value_and_excludes(tmp_path, capsys):
 
 
 def test_run_experiment_failure_nulls_the_power_number(tmp_path, capsys):
-    """The gate-level run is the only functional evidence this stage produces, and it is also
+    """The gate-level run is the only functional evidence this task produces, and it is also
     what the SAIF is a recording of: activity dumped from a run whose stimulus reported errors
     does not qualify a power number, however cleanly PT-PX parses."""
     wd = make_workdir(
@@ -447,13 +447,13 @@ def test_finalize_pass_lean_shape(tmp_path):
     )
     assert p.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "power-analysis"
+    assert env["task"] == "power-analysis"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert "verdict" not in ss and "violations" not in ss
     assert (
         ss["requirements"] == []
-    )  # no row judged by this stage; the empty list says so
+    )  # no row judged by this task; the empty list says so
     assert ss["compile_info"]["vcs_version"] == "L-2016.06_Full64"
     assert "notes" not in ss  # lean shape: dropped field absent
 
@@ -468,7 +468,7 @@ def test_finalize_tooling_fail_on_invariant(tmp_path):
         flats={"S1": flat_rpt(9.99, 0.05, 0.02, 0.35)},
     )  # deliberately off
     assert p.finalize(wd, [], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["failures"] and ss["failures"][0]["category"] == "ptpx_data"
     assert isinstance(ss["fail_reason"], str) and ss["fail_reason"]
 
@@ -485,7 +485,7 @@ def test_finalize_missed_row(tmp_path):
         },
     )
     assert p.finalize(wd, [bound("R-P", "<=", 1.2, scenario="S2")], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["requirements"] == [
         {
             "id": "R-P",
@@ -533,13 +533,13 @@ def test_finalize_cli_happy_path(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert (env["stage"], env["status"]) == ("power-analysis", "pass")
+    assert (env["task"], env["status"]) == ("power-analysis", "pass")
 
 
-# ── the ledger, read from the injected dispatch.json "requirements" stage root ──
+# ── the ledger, read from the injected dispatch.json "requirements" task root ──
 def test_finalize_cli_reads_the_ledger(tmp_path):
     # finalize reads the rows power-analysis judges straight from the specification
-    # stage root's requirements.json, whose location comes from the injected dispatch.json.
+    # task root's requirements.json, whose location comes from the injected dispatch.json.
     module_root = tmp_path / "asic" / "dut_top"
     wd = make_workdir(
         module_root / "Verification" / "power-analysis" / "runs",
@@ -596,7 +596,7 @@ def test_finalize_cli_reads_the_ledger(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert ss["requirements"] == [
         {
@@ -668,12 +668,12 @@ def test_rounded_report_components_produce_valid_measurements(tmp_path):
     rc = p.finalize(wd, [], [])
     assert rc == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     # With the invariant tolerance in place, the gate parses the real 4-sig-fig reports clean -> pass.
-    assert env["stage"] == "power-analysis"
+    assert env["task"] == "power-analysis"
     assert env["status"] == "pass"
     assert env["produced_at"].endswith("Z")
-    # the 7 stage_specific fields fold through verbatim from the clean sidecar (minus verdict)
+    # the 7 task_specific fields fold through verbatim from the clean sidecar (minus verdict)
     assert set(ss) >= {
         "saif_artifacts",
         "compile_info",
@@ -683,7 +683,7 @@ def test_rounded_report_components_produce_valid_measurements(tmp_path):
     }
     assert "verdict" not in ss and "violations" not in ss
     assert ss["failures"] == []  # clean parse — no ptpx_data failures
-    assert ss["requirements"] == []  # no row judged by this stage
+    assert ss["requirements"] == []  # no row judged by this task
     assert ss["compile_info"]["vcs_version"] == "L-2016.06_Full64"
     assert len(ss["power_by_scenario"]) == 1
     assert ss["power_by_scenario"][0]["scenario_id"] == "workload"
@@ -696,7 +696,7 @@ def test_rounded_report_components_produce_valid_measurements(tmp_path):
 
 def test_pass_result_is_schema_valid(tmp_path):
     # Canonical pattern: validate the in-memory dict against {envelope schema + this
-    # stage's result.schema} via Registry (mirrors test_signoff_result.py pattern).
+    # task's result.schema} via Registry (mirrors test_signoff_result.py pattern).
     from jsonschema import Draft202012Validator
     from referencing import Registry, Resource
 
@@ -711,14 +711,14 @@ def test_pass_result_is_schema_valid(tmp_path):
     env_schema = json.loads(
         (REPO_ROOT / "framework/references/schemas/envelope.schema.json").read_text()
     )
-    stage_schema = json.loads(
+    task_schema = json.loads(
         (REPO_ROOT / "skills/power-analysis/references/result.schema.json").read_text()
     )
     registry = Registry().with_resource(
         "https://veripower.local/schemas/envelope.schema.json",
         Resource.from_contents(env_schema),
     )
-    Draft202012Validator(stage_schema, registry=registry).validate(
+    Draft202012Validator(task_schema, registry=registry).validate(
         env
     )  # raises on invalid
 
@@ -750,7 +750,7 @@ def test_declared_fail_writes_the_envelope_without_touching_the_reports(tmp_path
     )
     assert rc == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert ss["fix_owner"] == "synthesis"
     assert "dut_top_syn.sdf" in ss["fail_reason"]
@@ -759,7 +759,7 @@ def test_declared_fail_writes_the_envelope_without_touching_the_reports(tmp_path
         assert absent not in ss
 
 
-def test_declared_fail_validates_against_the_stage_schema(tmp_path):
+def test_declared_fail_validates_against_the_task_schema(tmp_path):
     # The defect this whole change exists for: an envelope the schema rejects reaps as
     # `blocked`, so the fix_owner the agent already worked out never reaches the kernel.
     from framework.scripts import store
@@ -775,7 +775,7 @@ def test_declared_fail_validates_against_the_stage_schema(tmp_path):
 
 def test_declared_fail_omits_fix_owner_when_the_caller_cannot_name_one(tmp_path):
     unused, wd = declared(tmp_path, fail_reason="pt_shell license checkout failed")
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert "fix_owner" not in ss  # an unnamed owner is how a human gets called in
 
 
@@ -819,7 +819,7 @@ def test_declared_fail_through_the_cli(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fix_owner"] == "power-analysis"
     assert "annotated 0%" in ss["fail_reason"]
 
@@ -835,12 +835,12 @@ def test_category_enum_is_exactly_what_the_parser_writes():
     # ever wrote it. The enum and the parser's literals are now one set.
     import re
 
-    from skills_source import load_stage_schema
+    from skills_source import load_task_schema
 
-    schema = load_stage_schema("power-analysis")
+    schema = load_task_schema("power-analysis")
     enum = None
     for entry in schema["allOf"]:
-        ss = entry.get("properties", {}).get("stage_specific", {})
+        ss = entry.get("properties", {}).get("task_specific", {})
         f = ss.get("properties", {}).get("failures")
         if f:
             enum = set(f["items"]["properties"]["category"]["enum"])

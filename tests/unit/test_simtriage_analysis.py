@@ -1,4 +1,4 @@
-"""simtriage `finalize`: schema-gates the analysis judgment against the stage_specific
+"""simtriage `finalize`: schema-gates the analysis judgment against the task_specific
 subschema folded into references/result.schema.json, then atomically writes
 result.json. Supersedes the old validate-analysis-against-analysis.schema.json test:
 analysis.schema.json is deleted, and there is no more analysis.json + top-level pointer —
@@ -15,12 +15,12 @@ MAIN = ROOT / "skills/simulation-triage/scripts/simtriage/__main__.py"
 RESULT_SCHEMA = ROOT / "skills/simulation-triage/references/result.schema.json"
 
 
-def stage_specific() -> dict:
+def task_specific() -> dict:
     doc = json.loads(RESULT_SCHEMA.read_text())
     for sub in doc["allOf"]:
-        if "stage_specific" in sub.get("properties", {}):
-            return sub["properties"]["stage_specific"]
-    raise AssertionError("result.schema.json: no stage_specific subschema found")
+        if "task_specific" in sub.get("properties", {}):
+            return sub["properties"]["task_specific"]
+    raise AssertionError("result.schema.json: no task_specific subschema found")
 
 
 def run(tmp_path, payload: dict, *, workdir=None):
@@ -68,10 +68,10 @@ def test_minimal_complete_writes_result_json_with_envelope(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((tmp_path / "result.json").read_text())
-    assert env["stage"] == "simulation-triage"
+    assert env["task"] == "simulation-triage"
     assert env["status"] == "pass"
     assert env["artifacts"] == []
-    assert env["stage_specific"] == {
+    assert env["task_specific"] == {
         "findings": [{"anchor": "a.v:1", "root_cause": "rtl-design", "reason": "why"}]
     }
     # the written file itself validates against the full merged schema
@@ -99,7 +99,7 @@ def test_unresolved_analysis_is_a_completed_result(tmp_path):
     assert r.returncode == 0, r.stderr
     env = json.loads((tmp_path / "result.json").read_text())
     assert env["status"] == "pass"
-    assert env["stage_specific"]["findings"] == []
+    assert env["task_specific"]["findings"] == []
 
 
 def test_missing_findings_exits_nonzero_no_write(tmp_path):
@@ -151,10 +151,10 @@ def test_unknown_top_level_key_rejected_by_additional_properties_false(tmp_path)
     assert "groups" in r.stderr or "additional" in r.stderr.lower()
 
 
-def test_prose_names_no_stage_specific_key_the_schema_rejects():
-    """stage_specific is additionalProperties:false, so prose that instructs writing a key the
+def test_prose_names_no_task_specific_key_the_schema_rejects():
+    """task_specific is additionalProperties:false, so prose that instructs writing a key the
     schema dropped costs the agent a rejected finalize. This pins the whole class."""
-    ss = stage_specific()
+    ss = task_specific()
     legal = set(ss["properties"])
     legal |= set(ss["properties"]["findings"]["items"]["properties"])
 
@@ -166,7 +166,7 @@ def test_prose_names_no_stage_specific_key_the_schema_rejects():
             cited.add(tok)
 
     assert cited <= legal, (
-        f"prose names stage_specific key(s) absent from result.schema.json: "
+        f"prose names task_specific key(s) absent from result.schema.json: "
         f"{sorted(cited - legal)}"
     )
 

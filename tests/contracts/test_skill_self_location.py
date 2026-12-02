@@ -60,7 +60,7 @@ def test_self_references_resolve(skill_name: str) -> None:
         ):
             for m in SELF_REF_RE.finditer(line):
                 cited = m.group(1).rstrip(".")
-                # A second placeholder (`<skill>/../<stage>/templates/`) stands
+                # A second placeholder (`<skill>/../<task>/templates/`) stands
                 # for a set of paths, not one.
                 if "<" in cited:
                     continue

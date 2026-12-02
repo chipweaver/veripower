@@ -2,18 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veripower.local/schemas/envelope.schema.json",
   "title": "result.json envelope",
-  "description": "Common envelope wrapping every stage's result.json (stage, produced_at, status, artifacts, stage_specific).",
+  "description": "Common envelope wrapping every task's result.json (task, produced_at, status, artifacts, task_specific).",
   "type": "object",
   "required": [
-    "stage",
+    "task",
     "produced_at",
     "status",
     "artifacts",
-    "stage_specific"
+    "task_specific"
   ],
   "additionalProperties": true,
   "properties": {
-    "stage": {
+    "task": {
       "type": "string",
       "enum": [
         "specification",
@@ -38,7 +38,7 @@
       ]
     },
     "artifacts": {
-      "description": "Output paths produced by this stage, each promoted into the stage's canonical dir. result.json is promoted automatically and MUST NOT be self-listed here — self-listing collides with the canonical result.json during promote (FileExistsError).",
+      "description": "Output paths produced by this task, each promoted into the task's canonical dir. result.json is promoted automatically and MUST NOT be self-listed here — self-listing collides with the canonical result.json during promote (FileExistsError).",
       "type": "array",
       "items": {
         "type": "object",
@@ -69,13 +69,13 @@
         }
       }
     },
-    "stage_specific": {
+    "task_specific": {
       "type": "object"
     }
   },
   "$defs": {
     "requirement_verdict": {
-      "description": "One verdict on one requirements.json row, as carried by a stage envelope's stage_specific.requirements[]. `measured` is what closes the row: the ledger names a dimension, this names the number the stage actually read, and reap carries it into the signoff basis — the collected tool verdicts supporting the signoff decision.",
+      "description": "One verdict on one requirements.json row, as carried by a task envelope's task_specific.requirements[]. `measured` is what closes the row: the ledger names a dimension, this names the number the task actually read, and reap carries it into the signoff basis — the collected tool verdicts supporting the signoff decision.",
       "type": "object",
       "required": [
         "id",
@@ -97,7 +97,7 @@
         "measured": {
           "type": "string",
           "minLength": 1,
-          "description": "The measurement behind this verdict, in the stage's own words: which report, which row, which scope. A dimension name is an index; this is what it indexed."
+          "description": "The measurement behind this verdict, in the task's own words: which report, which row, which scope. A dimension name is an index; this is what it indexed."
         }
       }
     }

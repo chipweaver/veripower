@@ -5,7 +5,7 @@ Two layers: in-process unit tests of the TOP-inference helpers (byte-for-byte th
 lintcdc helpers), and subprocess "mirror" tests of full deploy behavior that run the real
 shipped skill with cwd set to a tmp design-tree root and build the upstream
 asic/<module>/Design/... references under it. The bootstrap anchors the design tree on the
-CWD (matching kernel.py and the stage-subagent contract), independent of where the skill
+CWD (matching kernel.py and the task-subagent contract), independent of where the skill
 code lives.
 """
 
@@ -34,7 +34,7 @@ def mirror(
     workdir before this verb runs). Returns
     (main, workdir, module); deploy tests run `main` (the real shipped skill) with
     cwd=tmp_path, so the bootstrap anchors the design tree (and a relative --workdir)
-    on the CWD. bootstrap reads the rtl-design / scaffold stage roots from dispatch.json,
+    on the CWD. bootstrap reads the rtl-design / scaffold task roots from dispatch.json,
     not by self-navigating tree_root/asic/<module>/Design/... or .../specification."""
     module = "dut_top"
     rtl = tmp_path / "asic" / module / "Design" / "rtl-design"
@@ -156,7 +156,7 @@ def test_bootstrap_substitutes_my_placeholders(tmp_path):
     run(main, module, wd)
     env = (wd / "env.sh").read_text()
     assert "MY_TOP" not in env and "MY_MODULE" not in env
-    # RTL_DIR was dropped as a vestigial export (unconsumed anywhere in the stage;
+    # RTL_DIR was dropped as a vestigial export (unconsumed anywhere in the task;
     # rtl_filelist.f, always regenerated absolute, is the load-bearing RTL reference).
     assert "RTL_DIR" not in env
 

@@ -3,7 +3,7 @@
 VeriPower's user-facing documents are written natively in each language rather than
 translated, so sentence-level comparison is meaningless — the two are supposed to read
 differently. What may not differ is what they state: a command, a path, a file name, a flag,
-a stage name. Those are language-neutral, and they are where drift hurts.
+a task name. Those are language-neutral, and they are where drift hurts.
 
 It had already happened. `ARCHITECTURE.zh.md` carried three of §6's four limits: the whole of
 "versioning of the intent stops at the container's edge" was absent, so a Chinese reader was

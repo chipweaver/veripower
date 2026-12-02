@@ -6,7 +6,7 @@ description: Implement, review and run a module's functional testbench, diagnose
 # Functional Simulation
 
 Establish whether the implementation meets the applicable behavior and coverage requirements.
-The stage owner assesses source, reports and review evidence to reach the conclusion. Implement
+The task owner assesses source, reports and review evidence to reach the conclusion. Implement
 or delegate focused work; use an independent reviewer for check adequacy.
 
 Read `{workdir}/dispatch.json` for the current inputs and work scope. `intent`, `requirements`,
@@ -26,7 +26,7 @@ the relevant input paths and work scope; collect the actual results before actin
 Compile changed sources, run appropriate smoke checks and validate materialization. Missing test
 results or a failed tool command require investigation; neither identifies the repair owner by
 itself. Repair local faults and retry affected work. Return an upstream defect with evidence when
-it cannot be repaired within this stage.
+it cannot be repaired within this task.
 
 Have the TB reviewed using [check-review-task-contract.md](references/check-review-task-contract.md).
 Assess all findings by their evidence and acceptance impact, including those labeled non-blocking.
@@ -53,7 +53,7 @@ Use evidence to justify any measurement exclusion. An authorized acceptance chan
 new scope; it does not prove unreachable behavior or satisfy an unchanged original requirement.
 Decisions follow the user's actual authorization, whether made by a person or under delegation.
 
-## Close the stage
+## Close the task
 
 `<skill>` is this skill's directory. Close after the required work is complete or when an unresolved
 issue must return to the caller. Use a failure result for a known violation or incomplete work:

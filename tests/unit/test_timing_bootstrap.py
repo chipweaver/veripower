@@ -6,11 +6,11 @@ tests of full deploy behavior that run the real shipped skill with cwd
 set to a tmp design-tree root and build the synthesis output tree (netlist + SDC)
 under it. The
 bootstrap anchors the design tree on the CWD (matching kernel.py and the
-stage-subagent contract), independent of where the skill code lives.
+task-subagent contract), independent of where the skill code lives.
 
 `make_tree` pre-populates workdir/dispatch.json (the single netlist key) the way
 kernel.py dispatch injects it at dispatch time — bootstrap reads the upstream
-synthesis-stage-root location from dispatch.json instead of self-navigating
+synthesis-task-root location from dispatch.json instead of self-navigating
 tree_root/asic/<module>/Design/synthesis.
 """
 
@@ -131,17 +131,17 @@ def test_workdir_and_netlist_dir_are_absolute(tmp_path):
     # pt_shell runs from the workdir; NETLIST_DIR/WORKDIR are absolute so reads resolve
     # from any CWD and PT's auto-logs land inside the gitignored workdir.
     assert "set WORKDIR [pwd]" in tcl
-    # module root is a path-prefix of the (absolute) synthesis stage root NETLIST_DIR
+    # module root is a path-prefix of the (absolute) synthesis task root NETLIST_DIR
     assert str(tmp_path / "asic" / m) in (workdir / "config.tcl").read_text()
     assert "set WORKDIR     asic/" not in tcl  # the old tree-root-relative form is gone
 
 
 def test_run_sta_reads_absolute_netlist_from_dispatch_json(tmp_path):
-    # Bootstrap reads the upstream synthesis-stage-root location from the injected
+    # Bootstrap reads the upstream synthesis-task-root location from the injected
     # dispatch.json "netlist" key — not by self-navigating
     # tree_root/asic/<module>/Design/synthesis. run_sta.tcl must bake the ABSOLUTE
     # netlist dir (NETLIST_DIR), never a MY_MODULE_ROOT placeholder or a baked
-    # "Design/synthesis" self-nav path. $WORKDIR (a same-stage self-ref) must
+    # "Design/synthesis" self-nav path. $WORKDIR (a same-task self-ref) must
     # survive.
     m, workdir, main = make_tree(tmp_path)
     synth_root = tmp_path / "asic" / m / "Design" / "synthesis"
@@ -154,7 +154,7 @@ def test_run_sta_reads_absolute_netlist_from_dispatch_json(tmp_path):
         and "MY_NETLIST_DIR" not in sta
         and "$MODULE_ROOT/Design/synthesis" not in sta
     )
-    assert "set WORKDIR" in sta  # same-stage $WORKDIR self-ref must survive
+    assert "set WORKDIR" in sta  # same-task $WORKDIR self-ref must survive
 
 
 def test_setup_does_not_require_the_execution_library(tmp_path):

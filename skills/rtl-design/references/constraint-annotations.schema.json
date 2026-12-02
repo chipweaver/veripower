@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veripower.local/skills/rtl-design/constraint-annotations.schema.json",
-  "title": "constraint-annotations.json \u2014 per-child SGDC/SDC annotations (authored by the stage from the reaped child reports)",
-  "description": "Implementation facts for SGDC/SDC authoring, grouped by the RTL portion that owns them. Use actual module, net and pin names. Keep annotations separate from compilation inputs so an annotation-only edit does not invalidate simulation. An empty category records that no such annotation is needed; finalize validates structure, while tool stages resolve the named objects.",
+  "title": "constraint-annotations.json \u2014 per-child SGDC/SDC annotations (authored by the task from the reaped child reports)",
+  "description": "Implementation facts for SGDC/SDC authoring, grouped by the RTL portion that owns them. Use actual module, net and pin names. Keep annotations separate from compilation inputs so an annotation-only edit does not invalidate simulation. An empty category records that no such annotation is needed; finalize validates structure, while tool tasks resolve the named objects.",
   "type": "object",
   "additionalProperties": {
     "type": "object",

@@ -45,7 +45,7 @@ to the CLI, which validates it and writes `result.json`:
 python3 <skill>/scripts/simtriage/__main__.py finalize --workdir {workdir} --json-stdin
 ```
 
-`<skill>` is this skill's directory. Each supported finding identifies its `root_cause` repair stage,
+`<skill>` is this skill's directory. Each supported finding identifies its `root_cause` repair task,
 `anchor` and `reason`. The owner can be `simulation` itself. Separate independently supported causes;
 do not invent an owner to obtain a route. If evidence cannot settle attribution, leave `findings`
 empty and explain the missing evidence in `reason`. This completed diagnosis returns the unresolved
@@ -54,4 +54,4 @@ decision to the caller; it does not request another identical investigation.
 Finalize validates the diagnosis structure and preserves `experiment/`; it does not prove the
 reasoning. Return `STATUS: DONE` when the diagnosis is written, including an explicit unresolved
 attribution. Return `STATUS: BLOCKED <cause>` if you could not produce it. Do not invoke kernel
-state transitions or edit another stage's outputs.
+state transitions or edit another task's outputs.

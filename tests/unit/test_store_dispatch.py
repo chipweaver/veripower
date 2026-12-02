@@ -14,7 +14,7 @@ def read_dispatch(wd):
     return json.loads((wd / "dispatch.json").read_text())
 
 
-def test_inject_upstream_keys_are_producer_stage_roots(tmp_path, monkeypatch):
+def test_inject_upstream_keys_are_producer_task_roots(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     wd = tmp_path / "m" / "Design" / "synthesis" / "runs" / "1"
     wd.mkdir(parents=True)
@@ -42,7 +42,7 @@ def test_every_rule_reaches_the_intent_tree(tmp_path, monkeypatch):
 def test_inject_pipeline_input_resolves_to_the_container_not_the_module_root(
     tmp_path, monkeypatch
 ):
-    # What the stage is handed is exactly what its proof records: the container, not the
+    # What the task is handed is exactly what its proof records: the container, not the
     # module root around it (which holds Design/, Verification/, the log, and anything an
     # agent wrote there — none of it versioned, none of it intent).
     monkeypatch.chdir(tmp_path)

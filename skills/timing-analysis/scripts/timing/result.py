@@ -1,6 +1,6 @@
 """Read reported setup/hold results and judge their numerical requirements.
 
-Analysis scope and exceptions are assessed from native reports by the stage owner.
+Analysis scope and exceptions are assessed from native reports by the task owner.
 An explicit fail_reason records incomplete or invalid analysis.
 """
 
@@ -130,7 +130,7 @@ def run(report_path) -> tuple[int, dict | None]:
     return 0, payload
 
 
-STAGE = "timing-analysis"
+TASK = "timing-analysis"
 FAIL_REASON = {
     "missing": "timing-report.txt missing",
     "unparseable": "timing-report.txt unparseable",
@@ -155,7 +155,7 @@ def enumerate_artifacts(workdir: Path) -> list:
 
 
 def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None:
         if not fail_reason.strip():
@@ -165,15 +165,15 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
             )
             return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -186,23 +186,23 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
         workdir = Path(workdir)
         report = workdir / "timing-report.txt"
         if fail_reason is not None:
-            stage_specific = {"fail_reason": fail_reason}
+            task_specific = {"fail_reason": fail_reason}
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
             return _write_result(
                 status="fail",
-                stage_specific=stage_specific,
+                task_specific=task_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
         exit_code, actual = run(report)
         if exit_code != 0:
             token = "missing" if exit_code == 1 else "unparseable"
-            stage_specific = {"fail_reason": FAIL_REASON[token]}
+            task_specific = {"fail_reason": FAIL_REASON[token]}
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
             return _write_result(
                 status="fail",
-                stage_specific=stage_specific,
+                task_specific=task_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
         status = "pass" if actual["verdict"] == "pass" else "fail"
@@ -217,23 +217,21 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
             rows, requirements.compare(rows, actual["timing"]), declared
         )
         unmet = [entry["id"] for entry in judged if not entry["met"]]
-        stage_specific = {
+        task_specific = {
             "tool": tool,
             "timing": actual["timing"],
             "requirements": judged,
         }
         if status == "fail":
-            stage_specific["fail_reason"] = "setup/hold timing not met"
+            task_specific["fail_reason"] = "setup/hold timing not met"
         elif unmet:
             status = "fail"
-            stage_specific["fail_reason"] = (
-                f"requirement(s) not met: {', '.join(unmet)}"
-            )
+            task_specific["fail_reason"] = f"requirement(s) not met: {', '.join(unmet)}"
         if status == "fail" and fix_owner:
-            stage_specific["fix_owner"] = fix_owner
+            task_specific["fix_owner"] = fix_owner
         return _write_result(
             status=status,
-            stage_specific=stage_specific,
+            task_specific=task_specific,
             artifacts=enumerate_artifacts(workdir),
         )
     except (OSError, ValueError) as exc:

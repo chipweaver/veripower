@@ -7,7 +7,7 @@ from spec.constraints import derive_constraints
 from spec.crossrefs import verdict as crossrefs_verdict
 from spec.sidecar import SidecarError, read_sidecar
 
-STAGE = "specification"
+TASK = "specification"
 
 
 def enumerate_artifacts(workdir: Path, top: str) -> list[dict]:
@@ -34,7 +34,7 @@ def enumerate_artifacts(workdir: Path, top: str) -> list[dict]:
 
 
 def finalize(workdir, *, fail_reason=None) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None and (not fail_reason.strip()):
         print(
@@ -43,15 +43,15 @@ def finalize(workdir, *, fail_reason=None) -> int:
         )
         return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -68,7 +68,7 @@ def finalize(workdir, *, fail_reason=None) -> int:
             ]
             return _write_result(
                 status="fail",
-                stage_specific={"fail_reason": fail_reason},
+                task_specific={"fail_reason": fail_reason},
                 artifacts=enumerate_artifacts(workdir, top),
             )
         xrefs = crossrefs_verdict(workdir)
@@ -88,7 +88,7 @@ def finalize(workdir, *, fail_reason=None) -> int:
                 f"requirements.json still has unassignable rows {open_rows}: the ledger and boundary gate resolves them before finalize."
             )
         artifacts = enumerate_artifacts(workdir, top)
-        return _write_result(status="pass", stage_specific={}, artifacts=artifacts)
+        return _write_result(status="pass", task_specific={}, artifacts=artifacts)
     except (OSError, ValueError, SidecarError) as exc:
         print(f"[spec finalize] BLOCKED: {exc}", file=sys.stderr)
         return 2

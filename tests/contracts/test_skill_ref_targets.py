@@ -105,7 +105,7 @@ def test_module_symbol_lint_still_works() -> None:
     A regex that stopped matching would make that test vacuously green, so it needs a
     canary — but counting hits in SKILL.md made the canary assert something nobody wants
     guaranteed: that some skill still names a framework symbol. Naming one is usually a
-    defect (a stage acts on what it is handed, not on the kernel's internals), so the
+    defect (a task acts on what it is handed, not on the kernel's internals), so the
     corpus is allowed to reach zero, and did."""
     assert MOD_RE.findall("`rules.FORWARD_PRIORITY`") == [("rules", "FORWARD_PRIORITY")]
     assert symbol_defined("rules", "FORWARD_PRIORITY")
@@ -165,6 +165,6 @@ def test_no_skill_reads_result_json_for_top_module():
     # own SKILL, which legitimately documents producing top_module in its result.json.)
     for name in ("rtl-design", "simulation-plan"):
         text = (PLUGIN_ROOT / "skills" / name / "SKILL.md").read_text()
-        assert "stage_specific.top_module" not in text, (
+        assert "task_specific.top_module" not in text, (
             f"{name}: still reads top_module from result.json (use manifest.module)"
         )

@@ -1,4 +1,4 @@
-"""The rows of requirements.json this stage establishes, and the envelope entry each one gets.
+"""The rows of requirements.json this task establishes, and the envelope entry each one gets.
 
 Numeric timing_slack_ns targets compare the worst setup/hold slack from PrimeTime.
 Other rows are judged by the agent through `finalize --requirements`.
@@ -11,19 +11,19 @@ import math
 import operator
 from pathlib import Path
 
-STAGE = "timing-analysis"
+TASK = "timing-analysis"
 COMPARISONS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 
 
 def load_requirements(workdir) -> list[dict]:
-    """Read and select the requirements judged by this stage."""
+    """Read and select the requirements judged by this task."""
     inputs = json.loads((Path(workdir) / "dispatch.json").read_text(encoding="utf-8"))[
         "inputs"
     ]
     rows = json.loads(
         (Path(inputs["requirements"]) / "requirements.json").read_text(encoding="utf-8")
     )
-    ours = [row for row in rows if row["judge"] == STAGE]
+    ours = [row for row in rows if row["judge"] == TASK]
     for row in ours:
         if "target" not in row:
             continue
@@ -84,8 +84,8 @@ def parse_declared(text: str | None) -> list[dict]:
 
 
 def merge(rows: list[dict], computed: list[dict], declared: list[dict]) -> list[dict]:
-    """One entry per row this stage judges, in ledger order. Raises when a row has no entry or
-    an entry names a row this stage does not judge."""
+    """One entry per row this task judges, in ledger order. Raises when a row has no entry or
+    an entry names a row this task does not judge."""
     requirement_ids = [row["id"] for row in rows]
     computed_ids = {entry["id"] for entry in computed}
     if computed_ids & {entry["id"] for entry in declared}:
@@ -97,8 +97,8 @@ def merge(rows: list[dict], computed: list[dict], declared: list[dict]) -> list[
     extra = sorted(set(entries) - set(requirement_ids))
     if missing or extra:
         raise ValueError(
-            f"requirements judged by {STAGE} are {requirement_ids}; "
+            f"requirements judged by {TASK} are {requirement_ids}; "
             + (f"no verdict for {missing}; " if missing else "")
-            + (f"verdicts for rows this stage does not judge: {extra}" if extra else "")
+            + (f"verdicts for rows this task does not judge: {extra}" if extra else "")
         )
     return [entries[i] for i in requirement_ids]

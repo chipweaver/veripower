@@ -32,12 +32,12 @@ def active_diagnoses(events: list[dict], rule: str, outcome: dict) -> list[dict]
 def resolve_repair_owners(
     workspace: str, events: list[dict], rule: str, failure_index: int, outcome: dict
 ) -> dict:
-    """Resolve repair owners from diagnoses, the stage's result, then its diagnostic rule.
+    """Resolve repair owners from diagnoses, the task's result, then its diagnostic rule.
 
     An unresolved diagnosis holds the failure for clarification; otherwise group
     diagnoses by owner and record when each attribution became known."""
     diagnoses = active_diagnoses(events, rule, outcome)
-    if diagnoses:  # source 1: a later analysis outranks the stage's own self-report
+    if diagnoses:  # source 1: a later analysis outranks the task's own self-report
         if not all(diagnosis.get("fix_owner") for diagnosis in diagnoses):
             return {
                 "attribution": diagnoses[-1].get("attribution"),
@@ -68,7 +68,7 @@ def resolve_repair_owners(
         }
     declared_owner = facts.declared_fix_owner(
         workspace, rule
-    )  # source 2: the failing stage's own envelope
+    )  # source 2: the failing task's own envelope
     if declared_owner:
         return {
             "attribution": declared_owner,
@@ -79,7 +79,7 @@ def resolve_repair_owners(
             ),
             "unroutable": [],
         }
-    # source 3: nobody named anyone, so the stage's declared diagnostic must find out
+    # source 3: nobody named anyone, so the task's declared diagnostic must find out
     triage = rules.RULES[rule].triage
     return {
         "attribution": None,
@@ -109,7 +109,7 @@ def repair_started(events: list[dict], since: int, owner: str) -> bool:
 def failures(workspace: str, events: list[dict]) -> list[dict]:
     """List unresolved failed assessments; blocked attempts do not replace them."""
     out = []
-    for rule in rules.stages():
+    for rule in rules.proof_tasks():
         latest_failure = next(
             (
                 (index, event)
@@ -181,15 +181,13 @@ def dependencies_ready(rule_name: str, pending: set[str], inflight: list[dict]) 
     candidate blocks proof-producing work; diagnostics can analyze a past run."""
     closure = workflow.closure({rule_name}) - {rule_name}
     running = {execution["rule"] for execution in inflight}
-    if any(stage_name in closure for stage_name in running):
+    if any(task_name in closure for task_name in running):
         return False
     if rules.RULES[rule_name].proof and any(
         producer != rule_name and producer in closure for producer in pending - running
     ):
         return False
-    return not any(
-        rule_name in rules.input_closure(stage_name) for stage_name in running
-    )
+    return not any(rule_name in rules.input_closure(task_name) for task_name in running)
 
 
 def held_by_advisory(
@@ -212,12 +210,12 @@ def held_by_advisory(
 def ready_to_reap(workspace, events, inflight, wake):
     """Select a run with a result, or the exited executor identified by --wake."""
     if wake and ":" in wake:
-        stage_name, unused, run_number = wake.partition(":")
+        task_name, unused, run_number = wake.partition(":")
         if (
             run_number.isdigit()
-            and {"rule": stage_name, "run": int(run_number)} in inflight
+            and {"rule": task_name, "run": int(run_number)} in inflight
         ):
-            return {"action": "REAP", "rule": stage_name, "run": int(run_number)}
+            return {"action": "REAP", "rule": task_name, "run": int(run_number)}
     ready = [
         execution
         for execution in inflight
@@ -239,12 +237,12 @@ def ready_to_reap(workspace, events, inflight, wake):
     return {"action": "REAP", "rule": ready[0]["rule"], "run": ready[0]["run"]}
 
 
-def ready_stages(workspace, events, inflight, repair, required):
+def ready_tasks(workspace, events, inflight, repair, required):
     """Build and order runnable work from required conclusions and repair duties."""
     work = {
-        stage_name
-        for stage_name in required
-        if not facts.proof_valid(workspace, events, stage_name)
+        task_name
+        for task_name in required
+        if not facts.proof_valid(workspace, events, task_name)
     }
     owed_rules = {
         failure["rule"]
@@ -260,27 +258,27 @@ def ready_stages(workspace, events, inflight, repair, required):
     # `coming`, for the advisory gate: a rule held out of the pool is not going to speak
     # this round, and an advisory hold that waits for it waits forever.
     startable = [
-        stage_name
-        for stage_name in pool
-        if facts.rule_available(workspace, events, stage_name)
-        and not held_by_advisory(workspace, events, stage_name, pool, inflight)
+        task_name
+        for task_name in pool
+        if facts.rule_available(workspace, events, task_name)
+        and not held_by_advisory(workspace, events, task_name, pool, inflight)
     ]
     pending = {execution["rule"] for execution in inflight} | set(startable)
-    available_stages = [
-        stage_name
-        for stage_name in startable
-        if dependencies_ready(stage_name, pending, inflight)
+    available_tasks = [
+        task_name
+        for task_name in startable
+        if dependencies_ready(task_name, pending, inflight)
     ]
     return sorted(
-        available_stages,
-        key=lambda stage_name: (
+        available_tasks,
+        key=lambda task_name: (
             # answer a failure before building anything: a proof still owed against is going
             # to be re-verified either way, and doing it before the fix lands spends it twice
-            0 if stage_name in repair else 1,
+            0 if task_name in repair else 1,
             # Start independent background tasks before main-thread work.
-            0 if rules.RULES[stage_name].execution == "task" else 1,
-            rules.FORWARD_PRIORITY.index(stage_name)
-            if stage_name in rules.FORWARD_PRIORITY
+            0 if rules.RULES[task_name].execution == "subagent" else 1,
+            rules.FORWARD_PRIORITY.index(task_name)
+            if task_name in rules.FORWARD_PRIORITY
             else -1,
         ),
     )
@@ -326,7 +324,7 @@ def settle(workspace, events, inflight, required, closing):
     return {
         "action": "ESCALATE",
         "reason": f"intent tree incomplete: {rules.INTENT_DOC} is not there, "
-        "and no stage produces it",
+        "and no task produces it",
     }
 
 
@@ -347,21 +345,21 @@ def decide(
     if workflow.selection(events) is None:
         return {
             "action": "ESCALATE",
-            "reason": "no stage configuration: use apply --config <file>",
+            "reason": "no task configuration: use apply --config <file>",
         }
-    failed_stages = failures(workspace, events)
-    unclear = [failure for failure in failed_stages if not failure["owners"]]
+    failed_tasks = failures(workspace, events)
+    unclear = [failure for failure in failed_tasks if not failure["owners"]]
     if unclear:
         # Clarify unresolved attribution before scheduling repairs.
         return {"action": "ESCALATE", **escalation(unclear[0])}
     # ↓ every failure below this line has an owner
-    pending_repairs = owed(events, failed_stages)
+    pending_repairs = owed(events, failed_tasks)
 
     repair: dict[str, list[dict]] = {}
     for failure in pending_repairs:
         repair.setdefault(failure["owner"], []).append(failure)
-    required = facts.required_stages(workspace, events)
-    candidates = ready_stages(
+    required = facts.required_tasks(workspace, events)
+    candidates = ready_tasks(
         workspace,
         events,
         inflight,

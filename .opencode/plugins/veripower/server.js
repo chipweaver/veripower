@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, "../../..")
 const SKILLS_DIR = path.join(ROOT, "skills")
 
-const LOOP_REMINDER = "VeriPower: if you just launched a stage executor, " +
+const LOOP_REMINDER = "VeriPower: if you just launched a task executor, " +
   "call `kernel.py decide` now to schedule other ready work."
 
 const LOCATION = `VeriPower is installed at ${ROOT}. The kernel is \`${ROOT}/framework/scripts/kernel.py\`.`

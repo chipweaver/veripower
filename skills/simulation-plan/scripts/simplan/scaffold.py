@@ -80,7 +80,7 @@ def semantic_errors(scaffold: dict) -> list:
                     f"{sorted(n for n in seq_names if n)}."
                 )
 
-    # The testpoint -> sequence edge. It used to be written by the simulation stage's env child
+    # The testpoint -> sequence edge. It used to be written by the simulation task's env child
     # into a verify-handoff.json nothing else read; it is the plan author's judgment, so it is
     # declared here and the verify child reads it from the plan like every other plan fact.
     for tp in scaffold.get("testpoints", []):

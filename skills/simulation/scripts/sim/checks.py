@@ -41,8 +41,8 @@ def coverage_rows(requirements_path: Path) -> list[dict]:
     not gated.
 
     Every targeted `simulation` row is returned, not only the `coverage_*` ones. A dim this
-    stage does not measure must be REFUSED BY NAME here — which is what requirements.schema.json
-    promises of every judging stage — and coverage_gate below does refuse it. Filtering on the
+    task does not measure must be REFUSED BY NAME here — which is what requirements.schema.json
+    promises of every judging task — and coverage_gate below does refuse it. Filtering on the
     prefix instead dropped such a row before the gate that would have failed it, leaving a bound
     the engineer wrote silently ungated and nothing anywhere complaining."""
     rows = json.loads(Path(requirements_path).read_text(encoding="utf-8"))
@@ -187,7 +187,7 @@ def coverage_gate(
 
 
 def check_review_flagged(review_path: Path) -> list[str]:
-    """Read unresolved review markers; the stage owner also assesses the underlying evidence."""
+    """Read unresolved review markers; the task owner also assesses the underlying evidence."""
     text = Path(review_path).read_text(encoding="utf-8")
     if not text.strip():
         raise ValueError("check-review.md is empty; review did not establish adequacy")

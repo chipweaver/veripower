@@ -1,6 +1,6 @@
 """power.result — parse power and activity values from PrimeTime PX text reports.
 
-Used by the power-analysis skill to populate result.json's stage_specific:
+Used by the power-analysis skill to populate result.json's task_specific:
   - parse_total_power_mw       → measurements[].value (mW)
   - parse_three_components     → power_by_scenario[].{internal,switching,leakage}_mw
   - parse_toggled_net_fraction → power_by_scenario[].toggled_net_fraction
@@ -397,7 +397,7 @@ def run(workdir, target_rows) -> tuple[int, dict]:
             # area bound was judged met against a number of milliwatts, silently and at exit 0.
             raise ValueError(
                 f"{requirement['id']} is judged by power-analysis with target dim {dimension!r}, which this "
-                f"stage does not measure (it measures {dims}) — the row names the wrong judge, "
+                f"task does not measure (it measures {dims}) — the row names the wrong judge, "
                 f"or the dim is wrong"
             )
         scenario_id = target.get("scenario")
@@ -446,7 +446,7 @@ def run(workdir, target_rows) -> tuple[int, dict]:
     return 0, payload
 
 
-STAGE = "power-analysis"
+TASK = "power-analysis"
 COMPARISONS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 
 # Everything the payload carries folds straight through.
@@ -469,7 +469,7 @@ def enumerate_artifacts(workdir: Path) -> list[dict]:
 
 
 def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None:
         if not fail_reason.strip():
@@ -479,15 +479,15 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
             )
             return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -499,16 +499,16 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
     try:
         workdir = Path(workdir)
         if fail_reason is not None:
-            stage_specific = {"fail_reason": fail_reason}
+            task_specific = {"fail_reason": fail_reason}
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
             return _write_result(
                 status="fail",
-                stage_specific=stage_specific,
+                task_specific=task_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
         exit_code, data = run(workdir, [r for r in rows if "target" in r])
-        stage_specific = {
+        task_specific = {
             key: data[key]
             for key in (
                 "saif_artifacts",
@@ -519,24 +519,24 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
         }
         if exit_code != 0:
             failure = data["failures"][0]
-            stage_specific["fail_reason"] = (
+            task_specific["fail_reason"] = (
                 f"{failure['error_summary']} (scenario {failure['id']})"
             )
             status = "fail"
         else:
             judged = requirements.merge(rows, data["requirements"], declared)
-            stage_specific["requirements"] = judged
+            task_specific["requirements"] = judged
             unmet = [entry["id"] for entry in judged if not entry["met"]]
             status = "fail" if unmet else "pass"
             if unmet:
-                stage_specific["fail_reason"] = (
+                task_specific["fail_reason"] = (
                     f"requirement(s) not met: {', '.join(unmet)}"
                 )
         if status == "fail" and fix_owner:
-            stage_specific["fix_owner"] = fix_owner
+            task_specific["fix_owner"] = fix_owner
         return _write_result(
             status=status,
-            stage_specific=stage_specific,
+            task_specific=task_specific,
             artifacts=enumerate_artifacts(workdir),
         )
     except (OSError, ValueError) as exc:

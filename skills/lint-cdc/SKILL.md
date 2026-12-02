@@ -44,7 +44,7 @@ python3 <skill>/scripts/lintcdc/__main__.py finalize --workdir {workdir} \
 Declare a judgment for every lint-cdc requirement using the reports and the actual waiver policy.
 `finalize` reads `lint-violations.json` and `cdc-violations.json`; it does not judge waiver reasoning.
 Use `--fail-reason` for unjustified waivers or invalid/incomplete checks, even when counts are zero. Name
-the repair owner from the defect, including this stage for its own setup; do not infer ownership
+the repair owner from the defect, including this task for its own setup; do not infer ownership
 from the path of an error. [Attribution guidance](references/attribution-rules.md) describes the constraint sources to check.
 Acceptance changes follow the user's actual authorization.
 

@@ -7,21 +7,21 @@
     {"$ref": "https://veripower.local/schemas/envelope.schema.json"},
     {
       "properties": {
-        "stage": {"const": "simulation-plan"},
-        "stage_specific": {
+        "task": {"const": "simulation-plan"},
+        "task_specific": {
           "type": "object",
           "properties": {
-            "fix_owner": {"type": "string", "description": "Repair stage supported by the evidence: this stage or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."},
+            "fix_owner": {"type": "string", "description": "Repair task supported by the evidence: this task or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."},
             "fail_reason":          {"type": "string",  "minLength": 1}
           },
           "additionalProperties": true
         }
       },
-      "required": ["stage_specific"]
+      "required": ["task_specific"]
     },
     {
       "if":   {"properties": {"status": {"const": "fail"}}, "required": ["status"]},
-      "then": {"properties": {"stage_specific": {"required": ["fail_reason"]}}}
+      "then": {"properties": {"task_specific": {"required": ["fail_reason"]}}}
     }
   ]
 }

@@ -57,7 +57,7 @@ def test_create_and_reapply_from_different_working_directories(tmp_path, absolut
     status = response(caller, "status", "--workspace", workspace)
     assert status["workspace"] == str(workspace) and "module" not in status
     assert status["targets"] == ["specification"]
-    assert status["stages"]["specification"] == "missing"
+    assert status["tasks"]["specification"] == "missing"
     assert response(caller, "decide", "--workspace", workspace)["action"] == "ESCALATE"
 
 
@@ -76,7 +76,7 @@ def test_existing_materials_are_preserved_and_protected_without_becoming_proofs(
     assert not intent.stat().st_mode & 0o200
     assert (workspace / "notes.txt").read_text() == "Existing engineering notes"
     status = response(tmp_path, "status", "--workspace", workspace)
-    assert status["stages"]["specification"] == "missing"
+    assert status["tasks"]["specification"] == "missing"
     action = response(tmp_path, "decide", "--workspace", workspace)
     assert action["rule"] == "specification"
     assert action["dispatch_args"][:3] == ["dispatch", "--workspace", str(workspace)]

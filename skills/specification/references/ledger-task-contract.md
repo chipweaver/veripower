@@ -16,14 +16,14 @@ meaning. Use `note` to explain the entry's scope, source locations, interpretati
 keep these distinct from the user's words. Consult the source when an entry cannot be understood
 on its own. Preserve IDs for unchanged obligations and update affected references when revising.
 
-Assign `judge` by who can establish the obligation with evidence. Stages can judge reports and
+Assign `judge` by who can establish the obligation with evidence. Tasks can judge reports and
 other evidence without an automatic parser; `outside` identifies work not established by this
-workflow, with its responsibility made explicit. A numerical `target` is closed by the stage's
+workflow, with its responsibility made explicit. A numerical `target` is closed by the task's
 computed comparison and covers only that quantity and measurement scope. Other independent
 obligations need their own judgment; a note cannot extend what the numeric verdict establishes.
 
 Distinguish missing intent or necessary authority from tools, artifacts and decisions the task
-asks its implementer to prepare. Assign that work to its responsible stage. When the basis for
+asks its implementer to prepare. Assign that work to its responsible task. When the basis for
 an obligation remains unresolved, identify the concrete missing definition or evidence in `note`
 and use the appropriate judge from the schema. Resolve decisions under the actual authorization;
 do not invent acceptance conditions or replace missing authority with a convenient assumption.

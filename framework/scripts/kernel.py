@@ -38,7 +38,7 @@ def cmd_apply(config):
     if facts.in_flight(events):
         return {
             "ok": False,
-            "error": "collect stage runs before selecting targets",
+            "error": "collect task runs before selecting targets",
         }
     store.append_event(
         workspace, {"type": "workflow", "targets": targets}, utc_timestamp()
@@ -274,7 +274,7 @@ def cmd_reap(workspace, rule, run):
         outcome_event["reason"] = reason
     if verdict != "blocked":
         # Record requirement verdicts for signoff review.
-        judged = json.loads(result_path.read_text())["stage_specific"].get(
+        judged = json.loads(result_path.read_text())["task_specific"].get(
             "requirements"
         )
         if judged:
@@ -339,7 +339,7 @@ def tool_versions():
 def stale_result_reason(produced_at: str, dispatch_ts: str) -> str | None:
     """Reject results authored before their run's dispatch.
 
-    Compare at second precision to match stage timestamps. Results must identify
+    Compare at second precision to match task timestamps. Results must identify
     their timezone; dispatch timestamps are written by the kernel."""
 
     try:
@@ -355,7 +355,7 @@ def stale_result_reason(produced_at: str, dispatch_ts: str) -> str | None:
 
 
 def derive_verdict(rule_name, run, result_path: Path, events):
-    """Derive the verdict, failure reason, proofs and diagnoses from a stage result."""
+    """Derive the verdict, failure reason, proofs and diagnoses from a task result."""
     rule = rules.RULES[rule_name]
     if not result_path.is_file():
         return "blocked", "missing", [], []
@@ -393,12 +393,12 @@ def derive_triage(env, dispatch):
     """Group triage findings by root cause and derive one diagnosis per group.
 
     The originating dispatch identifies the failed simulation run. A root cause
-    in the failed stage or its input producers can be a repair owner. An analysis
+    in the failed task or its input producers can be a repair owner. An analysis
     without an attribution records its reason for the existing decision path."""
     import uuid
 
-    stage_specific = env["stage_specific"]
-    findings = stage_specific["findings"]
+    task_specific = env["task_specific"]
+    findings = task_specific["findings"]
     sim_hit = dispatch["params"]["sim_run"]
     # Group findings by root cause; their locations and reasoning remain in the analysis.
     causes = list(dict.fromkeys(f["root_cause"] for f in findings)) or [None]
@@ -411,7 +411,7 @@ def derive_triage(env, dispatch):
             "source": "triage",
         }
         if cause is None:
-            diagnosis["reason"] = stage_specific["reason"]
+            diagnosis["reason"] = task_specific["reason"]
         else:
             diagnosis["attribution"] = cause
             if cause in rules.repair_owners("simulation"):
@@ -487,8 +487,8 @@ def cmd_status(workspace):
     return {
         "workspace": workspace,
         "targets": selected[1]["targets"] if selected is not None else None,
-        "required": sorted(facts.required_stages(workspace, events)),
-        "stages": facts.projection(workspace, events),
+        "required": sorted(facts.required_tasks(workspace, events)),
+        "tasks": facts.projection(workspace, events),
         "signed_off": facts.signed_off(workspace, events),
     }
 
@@ -580,11 +580,13 @@ def main():
     diagnose_parser.add_argument("--workspace", required=True, help=workspace_help)
     diagnose_parser.add_argument("--id", required=True, dest="diag_id")
     diagnose_parser.add_argument(
-        "--subject-proof", required=True, choices=rules.stages()
+        "--subject-proof", required=True, choices=rules.proof_tasks()
     )
     diagnose_parser.add_argument("--subject-run", required=True, type=int)
     diagnose_parser.add_argument("--attribution", default=None)
-    diagnose_parser.add_argument("--fix-owner", default=None, choices=rules.stages())
+    diagnose_parser.add_argument(
+        "--fix-owner", default=None, choices=rules.proof_tasks()
+    )
     diagnose_parser.add_argument("--provenance", required=True)
     diagnose_parser.add_argument("--reason", required=True)
     diagnose_parser.add_argument("--supersedes", default=None)

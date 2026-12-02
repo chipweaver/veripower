@@ -9,15 +9,15 @@
     },
     {
       "properties": {
-        "stage": {
+        "task": {
           "const": "simulation"
         },
-        "stage_specific": {
+        "task_specific": {
           "type": "object",
           "properties": {
             "fix_owner": {
               "type": "string",
-              "description": "Repair stage supported by the evidence: this stage or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
+              "description": "Repair task supported by the evidence: this task or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
             },
             "fail_reason": {
               "type": "string",
@@ -28,7 +28,7 @@
         }
       },
       "required": [
-        "stage_specific"
+        "task_specific"
       ]
     },
     {
@@ -44,7 +44,7 @@
       },
       "then": {
         "properties": {
-          "stage_specific": {
+          "task_specific": {
             "required": [
               "fail_reason"
             ]

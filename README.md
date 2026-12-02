@@ -45,9 +45,10 @@ through continuing feedback and coordinated revisions under shared requirements.
   change-impact analysis to identify the task responsible for a repair and assess
   its effects on other requirements and artifact consistency. The responsible
   task performs the revision in coordination with affected work.
-- **Composable stages.** Choose the stage conclusions your task needs. The engine
-  includes prerequisite work and engineering checks, reuses passing results that
-  still apply, and tracks artifact changes to identify work needing reassessment.
+- **Composable tasks.** Choose the conclusions your delivery needs, not an
+  execution sequence. The engine includes prerequisite work and engineering checks,
+  reuses passing results that still apply, and tracks artifact changes to identify
+  work needing reassessment.
 
 Artifacts and run records stay in the engineering workspace so you can resume
 across sessions and, after completing a delivery, select new goals in the same project.
@@ -64,8 +65,8 @@ The agent's execution environment needs:
   Design Compiler and PrimeTime, with the corresponding licenses and cell
   libraries.** See [EDA Tool Environment](docs/eda-env.md) for configuration.
 
-The EDA tools you need depend on the stages and prerequisites involved in your
-task. Use the `env-precheck` skill in a separate session to check tool availability
+The EDA tools you need depend on your delivery goals and their prerequisites.
+Use the `env-precheck` skill in a separate session to check tool availability
 and license readiness before starting the affected work.
 
 ## Quickstart
@@ -98,7 +99,7 @@ targets:
   - synthesis
 ```
 
-Here, `workspace` locates the project and `targets` names the required stage
+Here, `workspace` locates the project and `targets` names the required task
 conclusions. The engine adds the prerequisite work and checks. Configuration
 details are covered in the [User Guide](docs/USER-MANUAL.md).
 

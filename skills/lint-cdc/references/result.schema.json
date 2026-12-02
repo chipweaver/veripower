@@ -2,22 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veripower.local/skills/lint-cdc/result.schema.json",
   "title": "lint-cdc result.json contract",
-  "description": "Complete contract for <module>/Design/lint-cdc/result.json. stage_specific.violations[] carries the gated rows, severity=error and severity=warning alike (one record per id+rule+severity+reason), so it is required but empty on status=pass, and populated on a rule-based fail; it is not required on an infra/license early-fail, where no report was parsed at all. On status=fail, stage_specific.fail_reason is required (if/then below): the failure narrative, read by the stage this round routes to and parsed by nothing. stage_specific.requirements[] is one verdict per requirements.json row lint-cdc judges, required on pass.",
+  "description": "Complete contract for <module>/Design/lint-cdc/result.json. task_specific.violations[] carries the gated rows, severity=error and severity=warning alike (one record per id+rule+severity+reason), so it is required but empty on status=pass, and populated on a rule-based fail; it is not required on an infra/license early-fail, where no report was parsed at all. On status=fail, task_specific.fail_reason is required (if/then below): the failure narrative, read by the task this round routes to and parsed by nothing. task_specific.requirements[] is one verdict per requirements.json row lint-cdc judges, required on pass.",
   "allOf": [
     {
       "$ref": "https://veripower.local/schemas/envelope.schema.json"
     },
     {
       "properties": {
-        "stage": {
+        "task": {
           "const": "lint-cdc"
         },
-        "stage_specific": {
+        "task_specific": {
           "type": "object",
           "properties": {
             "fix_owner": {
               "type": "string",
-              "description": "Repair stage supported by the evidence: this stage or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
+              "description": "Repair task supported by the evidence: this task or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
             },
             "fail_reason": {
               "type": "string",
@@ -59,7 +59,7 @@
             },
             "requirements": {
               "type": "array",
-              "description": "One verdict per requirement assigned to this stage. Supported numerical targets are computed from reports; other judgments are supplied through finalize --requirements.",
+              "description": "One verdict per requirement assigned to this task. Supported numerical targets are computed from reports; other judgments are supplied through finalize --requirements.",
               "items": {
                 "$ref": "https://veripower.local/schemas/envelope.schema.json#/$defs/requirement_verdict"
               }
@@ -69,7 +69,7 @@
         }
       },
       "required": [
-        "stage_specific"
+        "task_specific"
       ]
     },
     {
@@ -85,7 +85,7 @@
       },
       "then": {
         "properties": {
-          "stage_specific": {
+          "task_specific": {
             "required": [
               "violations",
               "requirements"
@@ -107,7 +107,7 @@
       },
       "then": {
         "properties": {
-          "stage_specific": {
+          "task_specific": {
             "required": [
               "fail_reason"
             ]

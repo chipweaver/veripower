@@ -1,4 +1,4 @@
-"""Stage declarations and the producer graph derived from their artifact inputs."""
+"""Task declarations and the producer graph derived from their artifact inputs."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 class Rule:
     name: str
     skill: str
-    execution: str  # "task" | "main-thread"
+    execution: str  # "subagent" | "main-thread"
     workdir_root: tuple[str, ...]
     inputs: dict[str, tuple[str, ...]] = field(default_factory=dict)
     proof: str | None = None
@@ -66,7 +66,7 @@ RULES: dict[str, Rule] = {
             # Consumed by authors for generated clocks, case analysis and quasi-static annotations.
             "clocks": ("Design/specification/clocks.json",),
             "top_io": ("Design/specification/top-io.json",),
-            # Requirement rows name the stage that judges them.
+            # Requirement rows name the task that judges them.
             "requirements": ("Design/specification/requirements.json",),
         },
         proof="rtl-design",
@@ -76,7 +76,7 @@ RULES: dict[str, Rule] = {
     "lint-cdc": Rule(
         name="lint-cdc",
         skill="lint-cdc",
-        execution="task",
+        execution="subagent",
         workdir_root=("Design", "lint-cdc"),
         inputs={
             "intent": ("intent",),
@@ -85,7 +85,7 @@ RULES: dict[str, Rule] = {
             # constraint scripts, in the child's real module names.
             "annotations": ("Design/rtl-design/constraint-annotations.json",),
             "sgdc_seed": ("Design/specification/constraints/*.sgdc",),
-            # Track manifest.module so a module rename invalidates this stage.
+            # Track manifest.module so a module rename invalidates this task.
             "manifest": ("Design/specification/manifest.json",),
             "requirements": ("Design/specification/requirements.json",),
         },
@@ -95,7 +95,7 @@ RULES: dict[str, Rule] = {
     "synthesis": Rule(
         name="synthesis",
         skill="synthesis",
-        execution="task",
+        execution="subagent",
         workdir_root=("Design", "synthesis"),
         inputs={
             "intent": ("intent",),
@@ -104,7 +104,7 @@ RULES: dict[str, Rule] = {
             # constraint scripts, in the child's real module names.
             "annotations": ("Design/rtl-design/constraint-annotations.json",),
             "sdc": ("Design/specification/constraints/*.sdc",),
-            # Track manifest.module so a module rename invalidates this stage.
+            # Track manifest.module so a module rename invalidates this task.
             "manifest": ("Design/specification/manifest.json",),
             "requirements": ("Design/specification/requirements.json",),
         },
@@ -115,7 +115,7 @@ RULES: dict[str, Rule] = {
     "timing-analysis": Rule(
         name="timing-analysis",
         skill="timing-analysis",
-        execution="task",
+        execution="subagent",
         workdir_root=("Design", "timing-analysis"),
         inputs={
             "intent": ("intent",),
@@ -154,14 +154,14 @@ RULES: dict[str, Rule] = {
         },
         # promoted products (sim/result.py enumerate_artifacts) — power-analysis consumes them
         proof="simulation",
-        triage="simulation-triage",  # the one stage with a deeper analyzer behind it
+        triage="simulation-triage",  # the one task with a deeper analyzer behind it
         carry=("**",),
         no_carry=("check-review.md",),
     ),
     "power-analysis": Rule(
         name="power-analysis",
         skill="power-analysis",
-        execution="task",
+        execution="subagent",
         workdir_root=("Verification", "power-analysis"),
         inputs={
             "intent": ("intent",),
@@ -182,7 +182,7 @@ RULES: dict[str, Rule] = {
     "simulation-triage": Rule(
         name="simulation-triage",
         skill="simulation-triage",
-        execution="task",
+        execution="subagent",
         workdir_root=("Verification", "simulation-triage"),
         inputs={
             "intent": ("intent",),
@@ -221,8 +221,8 @@ ADVISORY_ORDER: dict[str, tuple[str, ...]] = {
 }
 
 
-def stages() -> list[str]:
-    """Registered stages that establish engineering conclusions."""
+def proof_tasks() -> list[str]:
+    """Names of registered tasks with a declared proof."""
     return [name for name, rule in RULES.items() if rule.proof is not None]
 
 
@@ -268,5 +268,5 @@ def input_closure(rule_name: str) -> set[str]:
 
 
 def repair_owners(rule_name: str) -> set[str]:
-    """A stage can repair its own work or ask an input producer to repair theirs."""
+    """A task can repair its own work or ask an input producer to repair theirs."""
     return {rule_name} | input_closure(rule_name)

@@ -5,7 +5,7 @@ Two layers: in-process unit tests of the inference helpers (byte-for-byte the
 synthesis helpers), and subprocess "mirror" tests of full deploy behavior
 that run the real shipped skill with cwd set to a tmp design-tree root and build the
 upstream asic/<module>/... references under it. The bootstrap anchors the design tree
-on the CWD (matching kernel.py and the stage-subagent contract), independent of where
+on the CWD (matching kernel.py and the task-subagent contract), independent of where
 the skill code lives. Neither verb shells out to any Tier-2 script — bootstrap is a
 pure deploy.
 
@@ -347,9 +347,9 @@ def test_annotations_are_generated_from_the_sidecar_not_transcribed(tmp_path):
         assert line in out, line
 
 
-def test_a_corrected_seed_reaches_the_tool_without_the_stage_acting(tmp_path):
+def test_a_corrected_seed_reaches_the_tool_without_the_task_acting(tmp_path):
     """The defect this replaces: the seed was read once, on round 1, so a specification-side
-    correction landed in a file the stage never opened again."""
+    correction landed in a file the task never opened again."""
     m, workdir, main = make_tree(
         tmp_path,
         cold="# seed v2\ncurrent_design dut\nreset -name rst -value 0\n",

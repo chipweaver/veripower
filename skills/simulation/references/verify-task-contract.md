@@ -11,7 +11,7 @@ instance subtree with the required bounds. Diagnose missed behavior from RTL, st
 reports rather than treating absence from the testpoint list as an intent defect.
 
 Repair within the assigned scope and rerun affected checks. Changes to check meaning need the
-stage owner's assessment and independent review. Shared plan or RTL defects are reported with
+task owner's assessment and independent review. Shared plan or RTL defects are reported with
 supporting evidence to their owner; do not edit upstream artifacts. Keep raw reports and any focused
 experiment used to support a diagnosis. Do not change acceptance to make a result pass.
 
@@ -20,5 +20,5 @@ identify the failing tests and their log locations. Coverage gaps can be describ
 reports; their presence in a testpoint list does not determine repair ownership.
 
 Return `STATUS: DONE` when this work is complete, including an assessed failure; otherwise return
-`STATUS: BLOCKED <cause>`. The stage owner handles repair, attribution and final closure. Do not
+`STATUS: BLOCKED <cause>`. The task owner handles repair, attribution and final closure. Do not
 invoke kernel state transitions or dispatch further work.

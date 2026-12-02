@@ -1,7 +1,7 @@
 # ==============================================================================
 # dc_run.tcl — Design Compiler synthesis driver.
 #
-# Invocation (from the Design/synthesis/ workdir, launched by the stage CLI):
+# Invocation (from the Design/synthesis/ workdir, launched by the task CLI):
 #   dc_shell -f scripts/dc_run.tcl | tee run.log
 #
 # Calculation settings (provided by config.tcl):

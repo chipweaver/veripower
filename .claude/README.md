@@ -33,16 +33,14 @@ Python, EDA tools, licenses and libraries are covered in the
 
 ## Runtime behavior
 
-The adapter supplies native tool mappings through SessionStart and SubagentStart.
-It loads the shared skills under the `veripower:` namespace. Stages run
-in the main conversation or a background subagent as requested by the shared
-orchestrator.
+SessionStart and SubagentStart supply the kernel path and native tool mappings.
+Skills use the `veripower:` namespace. The shared design-flow skill arranges
+execution in the main conversation or a background subagent and collects
+the results through the kernel.
 
-The shared design-flow skill coordinates dispatch, execution and collection.
-[The adapter hooks](hooks.json) add a scheduling reminder when Agent reports a
-background launch. The adapter uses the native result status, preserving tool
-output and permissions. Stage skills own their artifacts; the kernel owns routing
-and validity.
+When Agent reports a background launch, [the adapter hooks](hooks.json) add a
+scheduling reminder to its result. They use the native launch status and preserve
+the tool output; Claude Code controls execution permissions.
 
 For programmatic runs with long background work, keep a streaming-input session
 open until its executors finish. Closing stdin starts Claude Code's bounded

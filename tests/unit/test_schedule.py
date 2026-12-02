@@ -131,7 +131,7 @@ def test_cold_start_dispatches_specification(tmp_path, monkeypatch):
 def test_missing_intent_document_escalates_by_name(tmp_path, monkeypatch):
     # The one unavailability nothing in the pipeline can resolve, and the one `status` cannot
     # show: a module with no intent document renders exactly like one ready to start (every
-    # stage `missing`), so the escalation is where a human learns which file to put there.
+    # task `missing`), so the escalation is where a human learns which file to put there.
     monkeypatch.chdir(tmp_path)
     (tmp_path / "m").mkdir()
     bare = decide_all("m")
@@ -256,7 +256,7 @@ def diagnosis(module, did, run, owner):
 
 
 def test_one_failure_with_two_root_causes_reaches_both_owners(tmp_path, monkeypatch):
-    """One regression, two independent root causes, two stages that must move. Each owner is
+    """One regression, two independent root causes, two tasks that must move. Each owner is
     dispatched, each is told about the same failing run, and each cites only the analysis
     that named it — so the RTL edit and the plan rewrite both get scheduled.
 
@@ -479,7 +479,7 @@ def test_fresh_selfdescribing_failure_dispatches_the_owner_its_envelope_named(
 ):
     # The self-describing-failure branch reads `fix_owner` out of the failed rule's CANONICAL
     # result.json: the party that read the raw tool output names who must act, and nothing
-    # re-derives that from a classification. Naming nobody is the stage saying it cannot tell.
+    # re-derives that from a classification. Naming nobody is the task saying it cannot tell.
     monkeypatch.chdir(tmp_path)
     mk("m", "intent/brainstorm.md", "b1")
     valid("m", "specification", 1)
@@ -495,7 +495,7 @@ def test_fresh_selfdescribing_failure_dispatches_the_owner_its_envelope_named(
         "Design/lint-cdc/result.json",
         json.dumps(
             {
-                "stage_specific": {
+                "task_specific": {
                     "fix_owner": "rtl-design",
                     "fail_reason": "clock crossing without a synchronizer",
                 }
@@ -519,7 +519,7 @@ def test_fresh_failure_naming_itself_dispatches_repair(tmp_path, monkeypatch):
         "Design/lint-cdc/result.json",
         json.dumps(
             {
-                "stage_specific": {
+                "task_specific": {
                     "fix_owner": "lint-cdc",
                     "fail_reason": "false positive needs a waiver I already carry",
                 }
@@ -534,7 +534,7 @@ def test_fresh_failure_naming_itself_dispatches_repair(tmp_path, monkeypatch):
 
 def test_fresh_failure_naming_outside_its_closure_escalates(tmp_path, monkeypatch):
     """The envelope names the owner; the kernel still checks the naming is legal. rules.py's
-    derived input closure is the sole authority, so a stage cannot blame something it does
+    derived input closure is the sole authority, so a task cannot blame something it does
     not consume."""
     monkeypatch.chdir(tmp_path)
     mk("m", "intent/brainstorm.md", "b1")
@@ -546,9 +546,9 @@ def test_fresh_failure_naming_outside_its_closure_escalates(tmp_path, monkeypatc
         "Design/lint-cdc/result.json",
         json.dumps(
             {
-                "stage_specific": {
+                "task_specific": {
                     "fix_owner": "power-analysis",  # not in lint-cdc's input closure
-                    "fail_reason": "blaming a stage it never consumes",
+                    "fail_reason": "blaming a task it never consumes",
                 }
             }
         ),
@@ -561,7 +561,7 @@ def test_fresh_failure_naming_outside_its_closure_escalates(tmp_path, monkeypatc
 def test_fresh_rtldesign_spec_locus_dispatches_specification(tmp_path, monkeypatch):
     # rtl-design's semantic gate finds a spec-rooted intent defect and its envelope says so
     # in fix_owner. The gate's own loci stay in the envelope as the account behind
-    # that naming; nothing outside the stage re-derives the target from them.
+    # that naming; nothing outside the task re-derives the target from them.
     monkeypatch.chdir(tmp_path)
     mk("m", "intent/brainstorm.md", "b1")
     valid("m", "specification", 1)
@@ -575,7 +575,7 @@ def test_fresh_rtldesign_spec_locus_dispatches_specification(tmp_path, monkeypat
         "Design/rtl-design/result.json",
         json.dumps(
             {
-                "stage_specific": {
+                "task_specific": {
                     "fix_owner": "specification",
                     "fail_reason": "c1 review: §2 width cannot hold the value it requires",
                 }
@@ -603,7 +603,7 @@ def timing_fail_over_stale_synthesis(module):
 def test_advisory_holds_while_its_predecessor_is_still_running(tmp_path, monkeypatch):
     """An in-flight predecessor IS going to answer, so the bet the advisory edge makes is
     live and synthesis waits. The turn is not idle — the goal set spans the DAG, so other
-    stale work starts — but the expensive stage the cheap detector guards does not."""
+    stale work starts — but the expensive task the cheap detector guards does not."""
     monkeypatch.chdir(tmp_path)
     timing_fail_over_stale_synthesis("m")
     dispatch("m", "lint-cdc", 1, recorded_inputs("m", "lint-cdc"))
@@ -634,9 +634,9 @@ def test_advisory_predecessor_is_scheduled_rather_than_waited_on(tmp_path, monke
     assert d["action"] == "DISPATCH" and d["rule"] == "lint-cdc"
 
 
-def test_advisory_orders_two_stages_that_failed_together(tmp_path, monkeypatch):
+def test_advisory_orders_two_tasks_that_failed_together(tmp_path, monkeypatch):
     """Both ends of an advisory edge failing puts both in the goal set, so the cheap
-    detector runs first instead of racing the expensive stage. A gate keyed on a caller-held
+    detector runs first instead of racing the expensive task. A gate keyed on a caller-held
     mode took the opposite bet here from the one it takes when nothing is failing."""
     monkeypatch.chdir(tmp_path)
     mk("m", "intent/brainstorm.md", "b1")
@@ -667,7 +667,7 @@ def test_co_failing_rules_reverify_in_parallel(tmp_path, monkeypatch):
         mk(
             "m",
             f"{rule}/result.json",
-            '{"stage_specific": {"fix_owner": "rtl-design"}}',
+            '{"task_specific": {"fix_owner": "rtl-design"}}',
         )
     fix = decide_all("m")  # step 1 merges both failures into ONE fix
     assert fix["rule"] == "rtl-design"
@@ -693,7 +693,7 @@ def test_goal_widens_once_nothing_is_failing(tmp_path, monkeypatch):
     mk(
         "m",
         "Design/lint-cdc/result.json",
-        '{"stage_specific": {"fix_owner": "rtl-design"}}',
+        '{"task_specific": {"fix_owner": "rtl-design"}}',
     )
     seen = []
     for unused in range(12):
@@ -721,7 +721,7 @@ def test_goal_widens_once_nothing_is_failing(tmp_path, monkeypatch):
 
 
 def test_signoff_all_valid_done(tmp_path, monkeypatch):
-    # All eight stage conclusions are current and the delivery can be accepted.
+    # All eight task conclusions are current and the delivery can be accepted.
     monkeypatch.chdir(tmp_path)
     build_all_valid("m", 1)
     assert decide_all("m", closing=True)["action"] == "DONE"
@@ -930,7 +930,7 @@ OUTPUTS = {
         "Verification/simulation/env.sh",
         # filelist.f is declared by simulation AND consumed by power-analysis's tb_env key.
         # Omitting it made power-analysis permanently unavailable here, so nothing in this
-        # file ever forward-dispatched the last stage or reached DONE through step 2.
+        # file ever forward-dispatched the last task or reached DONE through step 2.
         "Verification/simulation/filelist.f",
         "Verification/simulation/rtl_filelist.f",
         "Verification/simulation/scripts/run_vcs_regression.sh",
@@ -1004,7 +1004,7 @@ def valid(module, rule, run, *, extra_inputs=(), tag=None):
 def fail(module, rule, run, owner="auto"):
     """Dispatch+fail `rule`, recording current-disk inputs and no outputs.
 
-    Also writes the canonical envelope naming a fix owner, because every stage contract
+    Also writes the canonical envelope naming a fix owner, because every task contract
     requires one on a failure (`--fix-owner` on every failure) and the scheduler now stops
     the round on a failure nobody attributed. `owner="auto"` picks the first legal target;
     pass `owner=None` for the deliberately-unattributed case."""
@@ -1017,7 +1017,7 @@ def fail(module, rule, run, owner="auto"):
     mk(
         module,
         "/".join(rules.RULES[rule].workdir_root) + "/result.json",
-        json.dumps({"status": "fail", "stage_specific": ss}),
+        json.dumps({"status": "fail", "task_specific": ss}),
     )
     inputs = recorded_inputs(module, rule)
     dispatch(module, rule, run, inputs)
@@ -1089,7 +1089,7 @@ def build_all_valid(module, run, *, include=None):
 
 
 def test_decide_repair_survives_triage_fail_outcome(tmp_path, monkeypatch):
-    # A diagnostic outcome does not add a stage proof to the work set.
+    # A diagnostic outcome does not add a task proof to the work set.
     monkeypatch.chdir(tmp_path)
     build_all_valid("m", 1)
     outcome("m", "simulation-triage", 1, "fail", {}, [])
@@ -1209,7 +1209,7 @@ def test_signed_off_requires_the_signoff_decision(tmp_path, monkeypatch):
     )  # ...but nobody signed
 
 
-def test_signoff_gate_blocks_on_a_file_the_stage_never_delivered(tmp_path, monkeypatch):
+def test_signoff_gate_blocks_on_a_file_the_task_never_delivered(tmp_path, monkeypatch):
     # A new file outside the recorded artifact paths is not covered by their fingerprints.
     # The acceptance gate checks that the whole published delivery is recorded.
     monkeypatch.chdir(tmp_path)
@@ -1243,7 +1243,7 @@ def test_basis_covers_every_proof_in_registry_order(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     all_valid("m")
     basis = facts.signoff_basis(store.read_events("m"))
-    assert [b["proof"] for b in basis] == rules.stages()
+    assert [b["proof"] for b in basis] == rules.proof_tasks()
 
 
 def test_basis_names_the_input_set_each_verdict_was_about(tmp_path, monkeypatch):

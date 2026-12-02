@@ -10,9 +10,11 @@ import rules  # noqa: E402
 SKILLS_DIR = ROOT / "skills"
 
 
-def test_nine_rules_eight_stages_plus_triage():
+def test_nine_tasks_eight_declared_proofs():
     assert len(rules.RULES) == 9
-    assert set(rules.stages()) == {
+    assert len(rules.proof_tasks()) == 8
+    assert "simulation-triage" not in rules.proof_tasks()
+    assert set(rules.proof_tasks()) == {
         n for n, r in rules.RULES.items() if r.proof is not None
     }
     assert "simulation-triage" in rules.RULES
@@ -20,7 +22,7 @@ def test_nine_rules_eight_stages_plus_triage():
 
 
 def test_skill_dir_rule_bidirectional_coverage():
-    # 缝五 measurable anchor: every stage skill dir <-> a rule, both directions.
+    # 缝五 measurable anchor: every task skill dir <-> a rule, both directions.
     # Excluded: brainstorm and env-precheck (pre-pipeline, own session) and design-flow
     # (the Orchestrator skill — it drives the kernel, it is not a scheduled rule).
     NON_RULE_SKILLS = {"brainstorm", "env-precheck", "design-flow"}
@@ -65,7 +67,7 @@ def test_advisory_edges_reference_registered_rules_and_stay_acyclic():
 def test_required_checks_are_registered_conclusions_not_artifact_owners():
     for name, rule in rules.RULES.items():
         for prerequisite in rule.requires:
-            assert prerequisite in rules.stages()
+            assert prerequisite in rules.proof_tasks()
             assert prerequisite in rules.dependencies(name)
     assert "lint-cdc" in rules.dependencies("synthesis")
     assert "lint-cdc" not in rules.input_producers("synthesis")
@@ -131,9 +133,9 @@ def test_carry_no_carry_fields_and_values():
     assert rules.RULES["rtl-design"].no_carry == ("semantic-review/*",)
     assert rules.RULES["simulation"].carry == ("**",)
     assert rules.RULES["simulation"].no_carry == ("check-review.md",)
-    for stage in ("lint-cdc", "synthesis", "timing-analysis", "power-analysis"):
-        assert rules.RULES[stage].carry == ("**",)
-        assert rules.RULES[stage].no_carry == ()
+    for task in ("lint-cdc", "synthesis", "timing-analysis", "power-analysis"):
+        assert rules.RULES[task].carry == ("**",)
+        assert rules.RULES[task].no_carry == ()
     assert rules.RULES["simulation-triage"].carry == ()
 
 

@@ -119,11 +119,11 @@ def test_finalize_pass_lean_shape(tmp_path):
     spec = write_specification(tmp_path)
     assert vs.finalize(wd, spec) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "simulation-plan"
+    assert env["task"] == "simulation-plan"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
     # Lean shape: nothing at all on a plain pass. The review is prose under plan-review/,
     # delivered and fingerprinted; the script does not interpret its prose.
-    assert env["stage_specific"] == {}
+    assert env["task_specific"] == {}
     validate_envelope(env)
 
 
@@ -150,7 +150,7 @@ def test_fail_path_does_not_re_run_the_gate(tmp_path):
     assert rc == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["fail_reason"].startswith("external reference missing")
+    assert env["task_specific"]["fail_reason"].startswith("external reference missing")
     assert env["artifacts"] == []
 
 
@@ -194,13 +194,13 @@ def validate_envelope(env: dict) -> None:
     env_schema = json.loads(
         (ROOT / "framework/references/schemas/envelope.schema.json").read_text()
     )
-    stage_schema = json.loads(
+    task_schema = json.loads(
         (ROOT / "skills/simulation-plan/references/result.schema.json").read_text()
     )
     registry = Registry().with_resource(
         ENVELOPE_URI, Resource.from_contents(env_schema)
     )
-    Draft202012Validator(stage_schema, registry=registry).validate(env)
+    Draft202012Validator(task_schema, registry=registry).validate(env)
 
 
 # ── finalize-wrapper exit-code BLOCKED semantics ──
@@ -220,7 +220,7 @@ def test_a_stated_reason_is_the_failure(tmp_path):
     assert vs.finalize(wd, spec, fail_reason="reviewer BLOCKED: x") == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["fail_reason"] == "reviewer BLOCKED: x"
+    assert env["task_specific"]["fail_reason"] == "reviewer BLOCKED: x"
 
 
 def test_earlyfail_seeded_workdir_carries_products(tmp_path):

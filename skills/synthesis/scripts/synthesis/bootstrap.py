@@ -26,7 +26,7 @@ def report_error(msg: str) -> None:
 
 
 def top_from_manifest(manifest_dir: Path) -> str | None:
-    """TOP from the injected manifest's `module` — the name the specification stage
+    """TOP from the injected manifest's `module` — the name the specification task
     authored, which every other copy in the tree derives from."""
     f = Path(manifest_dir) / "manifest.json"
     if not f.is_file():
@@ -39,9 +39,9 @@ def top_from_manifest(manifest_dir: Path) -> str | None:
 
 
 def load_rtl_files(rtl_dir: Path) -> dict | None:
-    """rtl-files.json from the injected rtl-design stage root.
+    """rtl-files.json from the injected rtl-design task root.
 
-    Not validated here: rtl-design schema-validates it when it writes it, and a stage does
+    Not validated here: rtl-design schema-validates it when it writes it, and a task does
     not reach into another skill's references/ (skills stay decoupled).
     """
     try:
@@ -61,7 +61,7 @@ def render_rtl_load_tcl(rtl_dir: Path) -> str | None:
     if rtl_files is None:
         report_error(f"missing or unreadable {rtl_dir / 'rtl-files.json'}")
         report_error(
-            "  rtl-design writes it from its children's reports; re-run that stage."
+            "  rtl-design writes it from its children's reports; re-run that task."
         )
         return None
     rtl_entries = rtl_files["files"]
@@ -69,7 +69,7 @@ def render_rtl_load_tcl(rtl_dir: Path) -> str | None:
     if not rtl_entries:
         report_error(f"{rtl_dir / 'rtl-files.json'} lists no RTL files")
         report_error(
-            "  rtl-design writes it from its children's reports; re-run that stage."
+            "  rtl-design writes it from its children's reports; re-run that task."
         )
         return None
     body = [
@@ -98,7 +98,7 @@ LOCAL_SDC_STUB = """# Design-declared exceptions and justified local timing/IO s
 
 
 def deploy_sdc(dest: Path, seed: Path) -> None:
-    """Refresh the specification SDC and preserve the stage's local constraints.
+    """Refresh the specification SDC and preserve the task's local constraints.
 
     dc_run.tcl reads both files on each invocation, seed first.
     """
@@ -115,7 +115,7 @@ def run(workdir, top: str | None = None) -> int:
         report_error(f"missing template directory: {TEMPLATE_DIR}")
         return 1
 
-    # The design tree is the CWD (kernel.py + stage-subagent contract). Resolve a
+    # The design tree is the CWD (kernel.py + task-subagent contract). Resolve a
     # relative workdir against it + drop trailing slash.
     tree_root = Path.cwd()
     dest = Path(workdir)

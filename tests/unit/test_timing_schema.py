@@ -8,14 +8,14 @@ TIMING_OK = {
 }
 
 
-def validate(stage_specific, status="pass"):
+def validate(task_specific, status="pass"):
     result = {
-        "stage": "timing-analysis",
+        "task": "timing-analysis",
         "module": "M",
         "produced_at": "2026-06-08T00:00:00Z",
         "status": status,
         "artifacts": [],
-        "stage_specific": stage_specific,
+        "task_specific": task_specific,
     }
     err = store.validate_result("timing-analysis", result)
     return err is None, err

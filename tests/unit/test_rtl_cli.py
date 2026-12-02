@@ -7,7 +7,7 @@ MAIN = ROOT / "skills/rtl-design/scripts/rtl/__main__.py"
 
 VERBS = ("finalize",)
 
-# The stage authors its own sidecars and acts on its own reviews; finalize is the only step
+# The task authors its own sidecars and acts on its own reviews; finalize is the only step
 # whose output another component consumes, so it is the only step that needs a script.
 REMOVED_VERBS = (
     "check-partition",

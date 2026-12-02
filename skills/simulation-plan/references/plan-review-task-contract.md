@@ -9,8 +9,8 @@ proposed checks can establish their expected outcomes. Assess skipped or narrowe
 their supporting evidence.
 
 The scaffold validator checks structure and references. This review assesses adequacy; it does not
-implement the TB or run downstream tools. If another stage's defect prevents a sound plan, report
-its evidence and effect on the plan rather than dismissing it because of stage ownership.
+implement the TB or run downstream tools. If another task's defect prevents a sound plan, report
+its evidence and effect on the plan rather than dismissing it because of task ownership.
 
 Write `{workdir}/plan-review/findings.md`. For each finding, state what was compared, the supporting
 evidence, and whether it blocks. Distinguish a requirement conflict from an engineering preference.

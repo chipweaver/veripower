@@ -1,6 +1,6 @@
 ---
 name: rtl-design
-description: Use when writing or modifying RTL and its file/constraint annotations, reviewing implementation against requirements, or repairing an implementation defect; not for running synthesis or functional regression as a pipeline stage.
+description: Use when writing or modifying RTL and its file/constraint annotations, reviewing implementation against requirements, or repairing an implementation defect; not for running synthesis or functional regression as a pipeline task.
 ---
 
 # RTL Design
@@ -9,7 +9,7 @@ Implement the required behavior and boundary, and resolve findings before delive
 Read `{workdir}/dispatch.json` for the input locations. `design.md` proposes an architecture;
 `requirements.json`, the original `intent`, `top-io.json` and `clocks.json` establish the applicable
 requirements and boundary. Read the sources needed to assess a discrepancy. Upstream artifacts
-are read-only; write this stage's work under `{workdir}`.
+are read-only; write this task's work under `{workdir}`.
 
 ## Implement and review
 
@@ -38,7 +38,7 @@ new scope; it does not prove a previously unsupported technical claim.
 
 ## Close
 
-Close when this stage's work is complete or an unresolved issue must return to the caller:
+Close when this task's work is complete or an unresolved issue must return to the caller:
 
 ```bash
 python3 <skill>/scripts/rtl/__main__.py finalize --workdir {workdir} \
@@ -48,7 +48,7 @@ python3 <skill>/scripts/rtl/__main__.py finalize --workdir {workdir} \
 `<skill>` is this skill's directory. Finalize validates the file/annotation sidecars and source
 presence. It cannot establish semantic correctness from those files. Supply `--fail-reason` for an
 unresolved requirement violation, incomplete review or failed validation, even if the RTL compiles.
-`stage_specific.fail_reason` carries that cause. Name the actual repair owner; local repair is
+`task_specific.fail_reason` carries that cause. Name the actual repair owner; local repair is
 `rtl-design`. Leave ownership unresolved when the evidence does not identify it.
 
 Exit 0 means `result.json` was written, pass or fail; return `STATUS: DONE` and let the caller route

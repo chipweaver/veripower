@@ -1,7 +1,7 @@
 # ==============================================================================
 # IPD lint-cdc — SpyGlass lint + CDC checks.
 # Workdir:    {workdir}
-# RTL path:   the absolute rtl-design stage root injected via dispatch.json's
+# RTL path:   the absolute rtl-design task root injected via dispatch.json's
 #             "rtl" key; scripts/filelist.txt is regenerated from it every
 #             round by the bootstrap verb's sync_filelist (no relpath climb).
 # Top module: the lint-cdc bootstrap verb substitutes MY_TOP at deploy time.

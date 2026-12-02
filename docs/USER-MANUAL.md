@@ -28,7 +28,7 @@ available to the agent. From a source checkout, install them with:
 python3 -m pip install -r requirements.txt
 ```
 
-The supplied stages use Synopsys SpyGlass, VCS with UVM, Verdi waveform tools,
+The supplied tasks use Synopsys SpyGlass, VCS with UVM, Verdi waveform tools,
 Design Compiler and PrimeTime for timing and power analysis. Prepare the tools,
 licenses and cell libraries needed by your delivery and its prerequisites, with
 their configuration available in the environment used to launch the agent harness. See
@@ -40,7 +40,7 @@ To check readiness, use a separate session and ask:
 > Run the env-precheck skill for functional verification and synthesis, including their prerequisites.
 
 The check probes tool availability and runs small license and execution checks.
-It reports which stages can run and what needs attention. Resolve missing
+It reports which tasks can run and what needs attention. Resolve missing
 prerequisites before running the affected work. You can prepare requirements
 while configuring the tools.
 
@@ -77,7 +77,7 @@ separate session:
 Review the resulting `intent/brainstorm.md` and its referenced material before
 starting the flow. An existing suitable specification can be used directly;
 `brainstorm` is one way to prepare it. Existing RTL and tests can be supplied as
-references, but placing them in the workspace does not register completed stages.
+references, but placing them in the workspace does not register completed tasks.
 
 Choose what you want this task to deliver. You can describe the goal to the agent
 or provide a declaration such as:
@@ -94,11 +94,11 @@ or use an existing project with its materials, results and history. Relative
 paths are resolved from the declaration's directory. Changing this value selects
 a different directory; moving a project requires moving its files.
 
-`targets` names the stage conclusions you need; the available names and their
-deliverables are listed in the [stage table](#4-review-and-save-results). The
-engine determines the execution order and includes prerequisite work and checks.
-For example, synthesis requires lint/CDC as well as specification and RTL.
-The original requirements continue to govern the engineering work.
+`targets` names the task conclusions you need, not an execution sequence.
+The [task table](#4-review-and-save-results) lists the available names and their
+deliverables. The engine determines execution order and includes prerequisite
+work and checks: synthesis, for example, requires lint/CDC as well as specification
+and RTL. The original requirements govern the engineering work.
 
 The declaration's filename is your choice. Ask the agent to use your file, or
 let it create and submit one from your request. Goals are saved in the workspace;
@@ -125,21 +125,22 @@ To check progress, ask:
 
 When reviewing progress, distinguish your selected targets from the work needed
 to establish them. The latter includes prerequisites and can also include repairs
-or reassessment after artifact changes. The status view lists all registered
-stages, so a stage marked `missing` outside the required work is not a task blocker.
+or reassessment after artifact changes. The status view lists the eight
+conclusion-producing tasks; diagnosis by `simulation-triage` is recorded in the run
+history. A task marked `missing` outside the required work is not a delivery blocker.
 
-The stage labels mean:
+The task labels mean:
 
 | Status | Meaning and next step |
 |---|---|
-| `missing` | No result has been collected yet. The agent arranges the work if this stage is required. |
+| `missing` | No result has been collected yet. The agent arranges the work if this task is required. |
 | `in-flight` | Work has been dispatched and its result has not yet been collected. |
 | `valid` | The latest result passes and still matches the recorded files. |
 | `stale` | A recorded input or output changed after a pass; the affected work needs reassessment. |
-| `failed` | The latest stage assessment failed; the agent investigates the cause and arranges repair. |
-| `blocked` | Collection could not obtain a usable stage result; the agent must resolve the reported cause. |
+| `failed` | The latest task assessment failed; the agent investigates the cause and arranges repair. |
+| `blocked` | Collection could not obtain a usable task result; the agent must resolve the reported cause. |
 
-If work stops, ask for the affected stage, the relevant evidence and the proposed
+If work stops, ask for the affected task, the relevant evidence and the proposed
 next action. For missing tools or licenses, use the environment guide and
 `env-precheck`. For a design or verification finding, provide any requested
 requirements clarification and let the agent investigate and repair it.
@@ -151,12 +152,12 @@ the original requirements:
 
 > Summarize the results for {workspace_dir} against the original requirements. Include the verdict and technical evidence for each requirement, measurement conditions, unresolved findings and any requirements that need assessment outside the flow.
 
-Review the stages involved in your delivery using the table below. Its stage
+Review the tasks involved in your delivery using the table below. Its task
 identifiers are also the available values for `targets`. Directories are relative
 to `{workspace_dir}`; filenames are relative to the directory in their row.
-Each stage's `result.json` records its verdict and the artifacts actually published.
+Each task's `result.json` records its verdict and the artifacts actually published.
 
-| Stage and review area | Directory | Files to start with |
+| Task and review area | Directory | Files to start with |
 |---|---|---|
 | `specification` — Design description and requirements ledger | `Design/specification/` | `design.md`, `requirements.json` |
 | `simulation-plan` — Verification planning | `Verification/simulation-plan/` | `verification-plan.md` |
@@ -168,7 +169,7 @@ Each stage's `result.json` records its verdict and the artifacts actually publis
 | `power-analysis` — Power analysis | `Verification/power-analysis/` | `analysis.md`, `reports_ptpx/` |
 
 Use the requirement identifiers in the ledger to trace design decisions,
-testpoints and stage verdicts back to the original requirements. Check that
+testpoints and task verdicts back to the original requirements. Check that
 requirements have not been omitted or weakened. Then check the following:
 
 - Compare the test plan with actual execution results and identify
@@ -181,7 +182,7 @@ requirements have not been omitted or weakened. Then check the following:
 
 ### Completion and acceptance
 
-The delivery is complete when every required stage has a passing result
+The delivery is complete when every required task has a passing result
 applicable to the current artifacts and all dispatched runs have been collected.
 Ask the agent to summarize which requirements have been assessed and which need
 later work.
@@ -190,7 +191,7 @@ When the task calls for an acceptance record, ask the agent to review the
 conclusions and corresponding deliverables, then record the authorized decision through
 `signoff`. If you have reserved that decision, the agent presents the evidence
 and waits for your confirmation. The acceptance record is tied to that evidence;
-new stage conclusions need a new acceptance when that is in scope.
+new task conclusions need a new acceptance when that is in scope.
 
 ### Save the project
 
@@ -227,18 +228,18 @@ control. Ask the flow to reassess them and state which edits must be preserved.
 The agent analyzes the actual impact of the change to determine which evidence
 can be reused and which checks must be repeated. Depending on the implementation,
 analysis conditions and measurement scope, it may repeat tool runs or reassess
-existing measurements to produce a new stage conclusion.
+existing measurements to produce a new task conclusion.
 
 ### Change the requirements
 
-First have the agent finish or stop active work and collect its results. Update
-the original requirements in `intent/brainstorm.md` and any affected references.
+First have the agent finish or stop active work and collect its results. The flow
+keeps `intent/` read-only, so ask the agent to restore write access for the files
+and directories being revised. Then update the original requirements in
+`intent/brainstorm.md` and any affected references.
 
-`intent/` is kept read-only by the flow. Ask the agent to restore write access
-for the files and directories being revised. You can use `brainstorm` again in
-a separate session to resolve the change, with the existing document as input.
-Review the revised requirements, then resume `design-flow` so the agent can
-reassess the required work against the updated materials.
+You can use `brainstorm` again in a separate session to resolve the change, with
+the existing document as input. Review the revised requirements, then resume
+`design-flow` so the agent can reassess the required work against the updated materials.
 
 ### Continue after an interruption
 

@@ -70,9 +70,9 @@ def in_flight(events: list[dict]) -> list[dict]:
         (event["rule"], event["run"]) for event in events if event["type"] == "outcome"
     }
     return [
-        {"rule": stage_name, "run": run_number}
-        for (stage_name, run_number) in dispatched
-        if (stage_name, run_number) not in reaped
+        {"rule": task_name, "run": run_number}
+        for (task_name, run_number) in dispatched
+        if (task_name, run_number) not in reaped
     ]
 
 
@@ -103,10 +103,10 @@ def declared_fix_owner(workspace: str, rule: str) -> str | None:
         Path(workspace) / Path(*rules.RULES[rule].workdir_root) / "result.json"
     )
     try:
-        stage_specific = json.loads(result_path.read_text()).get("stage_specific", {})
+        task_specific = json.loads(result_path.read_text()).get("task_specific", {})
     except (OSError, ValueError):
         return None
-    owner = stage_specific.get("fix_owner")
+    owner = task_specific.get("fix_owner")
     return owner if owner in rules.RULES else None
 
 
@@ -114,7 +114,7 @@ def declared_fix_owner(workspace: str, rule: str) -> str | None:
 
 
 def proof_outcome(events: list[dict], proof_name: str) -> tuple[int, dict] | None:
-    """Read this stage's latest outcome; an incomplete result has no current proof."""
+    """Read this task's latest outcome; an incomplete result has no current proof."""
     for index in range(len(events) - 1, -1, -1):
         event = events[index]
         if event["type"] == "outcome" and event["rule"] == proof_name:
@@ -209,7 +209,7 @@ def rule_available(workspace: str, events: list[dict], rule_name: str) -> bool:
     )
 
 
-def required_stages(workspace: str, events: list[dict]) -> set[str]:
+def required_tasks(workspace: str, events: list[dict]) -> set[str]:
     """Selected conclusions plus actual work, unresolved failures and change impact."""
     selected = workflow.selection(events)
     if selected is None:
@@ -225,7 +225,7 @@ def required_stages(workspace: str, events: list[dict]) -> set[str]:
         if event["type"] == "outcome" and event["outputs"]
     }
     required = workflow.recorded_scope(events)
-    for name in rules.stages():
+    for name in rules.proof_tasks():
         if name not in published:
             continue
         index = published[name]
@@ -243,11 +243,10 @@ def required_stages(workspace: str, events: list[dict]) -> set[str]:
 
 
 def projection(workspace: str, events: list[dict]) -> dict[str, str]:
-    """Per-stage cell: valid | stale | failed | blocked | in-flight | missing.
-    Stage cells only — signoff is not a stage and gets no cell; `signed_off` renders it."""
+    """Project the state of tasks with a declared proof."""
     flying = {execution["rule"] for execution in in_flight(events)}
     cells: dict[str, str] = {}
-    for rule_name in rules.stages():
+    for rule_name in rules.proof_tasks():
         if rule_name in flying:
             cells[rule_name] = "in-flight"
             continue
@@ -276,7 +275,7 @@ def signed_off(workspace: str, events: list[dict]) -> bool:
     if anchor is None or signoff_gate(workspace, events) is not None:
         return False
     accepted = events[:anchor]
-    required = required_stages(workspace, events)
+    required = required_tasks(workspace, events)
     if not required <= workflow.recorded_scope(accepted):
         return False
     for name in required:
@@ -296,8 +295,8 @@ def signed_off(workspace: str, events: list[dict]) -> bool:
 def unrecorded_artifacts(workspace: str, rule_name: str, outcome: dict) -> list[str]:
     """Find canonical files not covered by the latest outcome, excluding run history."""
     root = Path(workspace)
-    stage = root / Path(*rules.RULES[rule_name].workdir_root)
-    if not stage.is_dir():
+    task = root / Path(*rules.RULES[rule_name].workdir_root)
+    if not task.is_dir():
         return []
     covered: set[Path] = set()
     for relative_path in outcome.get("outputs", {}):
@@ -312,24 +311,24 @@ def unrecorded_artifacts(workspace: str, rule_name: str, outcome: dict) -> list[
             covered.add(artifact_path)
     return sorted(
         str(file_path.relative_to(root))
-        for file_path in stage.rglob("*")
+        for file_path in task.rglob("*")
         if file_path.is_file()
-        and file_path.relative_to(stage).parts[0]
+        and file_path.relative_to(task).parts[0]
         != "runs"  # the run history, not a delivered product
         and file_path not in covered
     )
 
 
 def signoff_gate(workspace: str, events: list[dict]) -> str | None:
-    """Return the first unmet requirement in registered-stage order.
+    """Return the first unmet requirement in registered-task order.
 
     Require valid proofs and no unrecorded products."""
     if workflow.selection(events) is None:
-        return "signoff blocked: no stage configuration"
+        return "signoff blocked: no task configuration"
     if in_flight(events):
-        return "signoff blocked: stage runs remain uncollected"
-    required = required_stages(workspace, events)
-    for proof in rules.stages():
+        return "signoff blocked: task runs remain uncollected"
+    required = required_tasks(workspace, events)
+    for proof in rules.proof_tasks():
         if proof not in required:
             continue
         if not proof_valid(workspace, events, proof):
@@ -343,12 +342,12 @@ def signoff_gate(workspace: str, events: list[dict]) -> str | None:
 
 
 def signoff_basis(events: list[dict]) -> list[dict]:
-    """Assemble the proposition being signed, in registered-stage order.
+    """Assemble the proposition being signed, in registered-task order.
 
     Include each proof's run, tool identity, requirement verdicts and input paths."""
     basis: list[dict] = []
     required = workflow.recorded_scope(events)
-    for proof_name in rules.stages():
+    for proof_name in rules.proof_tasks():
         if proof_name not in required:
             continue
         hit = proof_outcome(events, proof_name)

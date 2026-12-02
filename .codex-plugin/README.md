@@ -29,7 +29,7 @@ and the [EDA environment guide](../docs/eda-env.md) for execution prerequisites.
 
 ## Update, disable or remove
 
-Complete or cancel and collect active stage runs before updating or removing the
+Complete or cancel and collect active task runs before updating or removing the
 plugin. Codex removes the previous installation's files, so an active executor's
 installed paths can disappear. For an interrupted flow, restore the plugin and
 resume the session to reconcile the kernel's outstanding runs.
@@ -69,7 +69,7 @@ execution permissions.
 The [manifest](plugin.json) declares skills and hooks relative to the plugin root.
 The [adapter](adapter.py) supplies execution mappings through SessionStart and
 SubagentStart. After a native `spawn_agent` succeeds, PostToolUse adds a scheduling
-reminder for a VeriPower stage executor. See the official [plugin packaging](https://developers.openai.com/plugins/build/plugins)
+reminder for a VeriPower task executor. See the official [plugin packaging](https://developers.openai.com/plugins/build/plugins)
 and [hooks](https://learn.chatgpt.com/docs/hooks) documentation for those interfaces.
 
 ## Verification

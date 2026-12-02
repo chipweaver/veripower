@@ -7,7 +7,7 @@ declare `design.md` as an input — rtl-design reads §1.2 to choose the module 
 §1.3.2's obligations whatever it chooses.
 
 > **Cite, never restate.** Source-grounded obligations are recorded in `requirements.json`,
-> which every stage reads. Mention a requirement here by its row id with at most a short gloss; a paragraph that says again what a row says is a second home for one fact,
+> which every task reads. Mention a requirement here by its row id with at most a short gloss; a paragraph that says again what a row says is a second home for one fact,
 > and the two diverge invisibly. The requirements reviewer reads this document against the ledger
 > for exactly that.
 
@@ -37,7 +37,7 @@ scenario id it belongs to.
 
 ## Overview Section Template (1.1–1.5)
 
-```markdown
+````markdown
 # <module_name> Design Document (design.md)
 
 ## 1. Module Overview
@@ -69,7 +69,7 @@ why.
 
 Whatever this module divides into, some obligations bind more than one part of it: a shared
 operating-phase or event timeline, a sequencing, a co-assertion or mutual-exclusion among control
-strobes, who holds a value stable and for how long. **State each of them once, here.** The stage
+strobes, who holds a value stable and for how long. **State each of them once, here.** The task
 that writes the RTL chooses the module split and reads this section to know what any split must
 keep; an obligation left inside one part's description is one the others never see.
 
@@ -144,7 +144,7 @@ needed to verify these scenarios.
 Clock definitions live in `clocks.json` (the sole numeric + relationship source;
 `constraints/<TOP>.{sdc,sgdc}` are generated from it). Here: domain count, CDC posture, reset
 scheme, release-ordering constraints.
-```
+````
 
 
 ## Where the rules live

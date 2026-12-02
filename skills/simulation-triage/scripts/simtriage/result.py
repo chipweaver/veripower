@@ -1,14 +1,14 @@
 """simtriage.result — schema-gate the analysis judgment, then atomically write result.json.
 
-The judgment is entirely agent-authored: unlike the other stages' finalize scripts there is no
+The judgment is entirely agent-authored: unlike the other tasks' finalize scripts there is no
 deterministic sidecar to re-derive it from, so `finalize` takes it directly (--json-file /
---json-stdin), validates it against the stage_specific subschema of references/result.schema.json,
+--json-stdin), validates it against the task_specific subschema of references/result.schema.json,
 and only then wraps it into the envelope and writes it. Validating before the write is the point:
 a rejected judgment leaves no file, so the author can fix the content and re-run.
 
 `status=pass` records a completed analysis, including an unresolved attribution with its reason.
 Whatever the run built under `{workdir}/experiment/` is enumerated into
-`artifacts[]` so the fix owner reaches it through canonical, the way it reaches every other stage's
+`artifacts[]` so the fix owner reaches it through canonical, the way it reaches every other task's
 products.
 """
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-STAGE = "simulation-triage"
+TASK = "simulation-triage"
 
 RESULT_SCHEMA_PATH = (
     Path(__file__).resolve().parent.parent.parent / "references" / "result.schema.json"
@@ -29,12 +29,12 @@ RESULT_SCHEMA_PATH = (
 
 
 def validate_analysis(payload: dict) -> list[str]:
-    """Schema-violation messages (empty list = valid) against the stage_specific contract."""
+    """Schema-violation messages (empty list = valid) against the task_specific contract."""
     result_schema = json.loads(RESULT_SCHEMA_PATH.read_text())
     analysis_schema = next(
-        component["properties"]["stage_specific"]
+        component["properties"]["task_specific"]
         for component in result_schema["allOf"]
-        if "stage_specific" in component.get("properties", {})
+        if "task_specific" in component.get("properties", {})
     )
     errors = sorted(
         Draft202012Validator(analysis_schema).iter_errors(payload),
@@ -49,7 +49,7 @@ def validate_analysis(payload: dict) -> list[str]:
 
 def finalize(workdir, json_file, json_stdin) -> int:
     """Validate the analysis judgment (--json-file or piped --json-stdin) against the
-    stage_specific contract, then atomically write the full result.json.
+    task_specific contract, then atomically write the full result.json.
 
     Exit 0 = completed analysis written, with findings or an unresolved reason.
     Exit 1 = schema violation — nothing written, fix the content and re-run.
@@ -78,13 +78,13 @@ def finalize(workdir, json_file, json_stdin) -> int:
         return 1
 
     env = {
-        "stage": STAGE,
+        "task": TASK,
         "produced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": "pass",
         "artifacts": (
             [{"path": "experiment"}] if (Path(workdir) / "experiment").is_dir() else []
         ),
-        "stage_specific": payload,
+        "task_specific": payload,
     }
     try:
         workdir_path = Path(workdir)

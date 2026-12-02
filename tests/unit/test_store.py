@@ -22,7 +22,7 @@ class TestPromoteAtomic:
         self,
         tmp_path,
         monkeypatch,
-        stage,
+        task,
         run_n,
         artifacts_list=None,
         dir_artifacts=None,
@@ -31,7 +31,7 @@ class TestPromoteAtomic:
         Returns (run_dir)."""
         monkeypatch.chdir(tmp_path)
         run_dir = (
-            Path("foo", *store.rules.RULES[stage].workdir_root, "result.json").parent
+            Path("foo", *store.rules.RULES[task].workdir_root, "result.json").parent
             / "runs"
             / str(run_n)
         )
@@ -52,16 +52,16 @@ class TestPromoteAtomic:
         # All artifact paths declared in result.json
         all_artifacts = [{"path": p} for p in (artifacts_list + dir_artifacts)]
         rj = {
-            "stage": stage,
+            "task": task,
             "module": "foo",
             "produced_at": "2026-04-27T00:00:00Z",
             "status": "pass",
             "artifacts": all_artifacts,
-            "stage_specific": {},
+            "task_specific": {},
         }
-        # specification/synthesis/etc may need stage_specific match — use lint-cdc for simplicity:
-        if stage == "lint-cdc":
-            rj["stage_specific"] = {"violations": []}
+        # specification/synthesis/etc may need task_specific match — use lint-cdc for simplicity:
+        if task == "lint-cdc":
+            rj["task_specific"] = {"violations": []}
         (run_dir / "result.json").write_text(json.dumps(rj))
         return run_dir
 
@@ -119,12 +119,12 @@ class TestPromoteAtomic:
         run2.mkdir()
         (run2 / "report.txt").write_text("v2 content")
         rj = {
-            "stage": "lint-cdc",
+            "task": "lint-cdc",
             "module": "foo",
             "produced_at": "2026-04-27T01:00:00Z",
             "status": "pass",
             "artifacts": [{"path": "report.txt"}],
-            "stage_specific": {"violations": []},
+            "task_specific": {"violations": []},
         }
         (run2 / "result.json").write_text(json.dumps(rj))
         store.promote("foo", "lint-cdc", 2)
@@ -153,12 +153,12 @@ class TestPromoteAtomic:
         (run2 / "reports" / "v2-area.txt").write_text("v2 area report")
         (run2 / "reports" / "v2-timing.txt").write_text("v2 timing report")
         rj = {
-            "stage": "lint-cdc",
+            "task": "lint-cdc",
             "module": "foo",
             "produced_at": "2026-04-27T01:00:00Z",
             "status": "pass",
             "artifacts": [{"path": "reports"}],
-            "stage_specific": {"violations": []},
+            "task_specific": {"violations": []},
         }
         (run2 / "result.json").write_text(json.dumps(rj))
         store.promote("foo", "lint-cdc", 2)  # KEY: should not raise ENOTEMPTY
@@ -191,12 +191,12 @@ class TestPromoteAtomic:
         )
         run2.mkdir()
         rj = {
-            "stage": "lint-cdc",
+            "task": "lint-cdc",
             "module": "foo",
             "produced_at": "2026-04-27T01:00:00Z",
             "status": "pass",
             "artifacts": [{"path": "missing-artifact.txt"}],
-            "stage_specific": {"violations": []},
+            "task_specific": {"violations": []},
         }
         (run2 / "result.json").write_text(json.dumps(rj))
         # promote should raise
@@ -274,12 +274,12 @@ class TestPromoteAtomic:
         # symlink: run_dir/symlink_to_external → external
         os.symlink(str(external), str(run_dir / "symlink_to_external"))
         rj = {
-            "stage": "lint-cdc",
+            "task": "lint-cdc",
             "module": "foo",
             "produced_at": "2026-04-27",
             "status": "pass",
             "artifacts": [{"path": "real_dir"}, {"path": "symlink_to_external"}],
-            "stage_specific": {"violations": []},
+            "task_specific": {"violations": []},
         }
         (run_dir / "result.json").write_text(json.dumps(rj))
         # promote should succeed without traversing into external/
@@ -322,9 +322,9 @@ def test_promote_overlapping_artifacts_once(tmp_path, artifacts):
 
 @pytest.mark.parametrize("failed_move", range(1, 7))
 def test_failed_publish_restores_previous_view(tmp_path, monkeypatch, failed_move):
-    stage = tmp_path / "Design/lint-cdc"
+    task = tmp_path / "Design/lint-cdc"
     for number in (1, 2):
-        run = stage / "runs" / str(number)
+        run = task / "runs" / str(number)
         (run / "reports").mkdir(parents=True)
         (run / "reports/summary.txt").write_text(f"report {number}")
         (run / "design.txt").write_text(f"design {number}")
@@ -338,7 +338,7 @@ def test_failed_publish_restores_previous_view(tmp_path, monkeypatch, failed_mov
         )
     store.promote(tmp_path, "lint-cdc", 1)
     before = {
-        name: (stage / name).read_bytes()
+        name: (task / name).read_bytes()
         for name in ["result.json", "design.txt", "reports/summary.txt"]
     }
     rename = store.os.rename
@@ -354,27 +354,27 @@ def test_failed_publish_restores_previous_view(tmp_path, monkeypatch, failed_mov
     monkeypatch.setattr(store.os, "rename", _interrupt_move)
     with pytest.raises(OSError, match="injected move failure"):
         store.promote(tmp_path, "lint-cdc", 2)
-    assert {name: (stage / name).read_bytes() for name in before} == before
-    assert not list(stage.glob(".promote-*"))
-    assert (stage / "runs/2/design.txt").read_text() == "design 2"
+    assert {name: (task / name).read_bytes() for name in before} == before
+    assert not list(task.glob(".promote-*"))
+    assert (task / "runs/2/design.txt").read_text() == "design 2"
     store.promote(tmp_path, "lint-cdc", 2)
-    assert (stage / "design.txt").read_text() == "design 2"
+    assert (task / "design.txt").read_text() == "design 2"
 
 
 def test_replacing_canonical_directory_symlink(tmp_path):
-    stage = tmp_path / "Design/lint-cdc"
+    task = tmp_path / "Design/lint-cdc"
     external = tmp_path / "external"
     external.mkdir()
     (external / "keep.txt").write_text("keep")
     for number in (1, 2):
-        run = stage / "runs" / str(number)
+        run = task / "runs" / str(number)
         run.mkdir(parents=True)
         (run / "reports").symlink_to(external, target_is_directory=True)
         (run / "result.json").write_text(
             json.dumps({"artifacts": [{"path": "reports"}]})
         )
         store.promote(tmp_path, "lint-cdc", number)
-    assert (stage / "reports").is_symlink()
+    assert (task / "reports").is_symlink()
     assert (external / "keep.txt").read_text() == "keep"
 
 
@@ -391,9 +391,9 @@ def test_artifact_cannot_replace_run_history(tmp_path):
 
 
 def test_failed_restoration_retains_staging_evidence(tmp_path, monkeypatch):
-    stage = tmp_path / "Design/lint-cdc"
+    task = tmp_path / "Design/lint-cdc"
     for number in (1, 2):
-        run = stage / "runs" / str(number)
+        run = task / "runs" / str(number)
         run.mkdir(parents=True)
         (run / "design.txt").write_text(f"design {number}")
         (run / "result.json").write_text(
@@ -410,9 +410,9 @@ def test_failed_restoration_retains_staging_evidence(tmp_path, monkeypatch):
     monkeypatch.setattr(store.os, "rename", _fail_publication_and_restoration)
     with pytest.raises(OSError, match="move unavailable"):
         store.promote(tmp_path, "lint-cdc", 2)
-    saved = list(stage.glob(".promote-*/previous/design.txt"))
+    saved = list(task.glob(".promote-*/previous/design.txt"))
     assert len(saved) == 1 and saved[0].read_text() == "design 1"
     monkeypatch.setattr(store.os, "rename", rename)
     store.promote(tmp_path, "lint-cdc", 2)
-    assert (stage / "design.txt").read_text() == "design 2"
-    assert not list(stage.glob(".promote-*"))
+    assert (task / "design.txt").read_text() == "design 2"
+    assert not list(task.glob(".promote-*"))

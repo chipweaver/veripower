@@ -107,14 +107,14 @@ def test_final_pass_writes_result(tmp_path):
     proc = finalize_final(wd)
     assert proc.returncode == 0, proc.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "simulation" and env["status"] == "pass"
-    assert env["stage_specific"]["total_cases"] == 3
+    assert env["task"] == "simulation" and env["status"] == "pass"
+    assert env["task_specific"]["total_cases"] == 3
     assert "result.json" not in [a["path"] for a in env["artifacts"]]
 
 
 def test_check_review_promoted(tmp_path):
     # The review is promoted into artifacts[] — it is the record the round routes on, and the
-    # only stage product a later reader opens by name.
+    # only task product a later reader opens by name.
     wd = final_workdir(tmp_path)
     proc = finalize_final(wd)
     assert proc.returncode == 0, proc.stderr
@@ -147,7 +147,7 @@ def test_check_review_phase_writes_the_routing_envelope(tmp_path):
         "TP-01: check cannot detect the fault its intent names",
     )
     assert proc.returncode == 0, proc.stderr
-    ss = json.loads((tmp_path / "result.json").read_text())["stage_specific"]
+    ss = json.loads((tmp_path / "result.json").read_text())["task_specific"]
     assert "TP-01" in ss["fail_reason"]
     assert "check_review_findings" not in ss
 
@@ -158,7 +158,7 @@ def test_final_thin_fail_is_compile(tmp_path):
     proc = finalize_final(wd)
     assert proc.returncode == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     # a compile fail ran no test and measured no coverage, so neither companion rides
     assert env["status"] == "fail"
     assert "failing_cases" not in ss and "requirements" not in ss
@@ -185,7 +185,7 @@ def test_final_coverage_fail(tmp_path):
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
 
-    judged = {e["id"]: e for e in env["stage_specific"]["requirements"]}
+    judged = {e["id"]: e for e in env["task_specific"]["requirements"]}
     assert judged["R-0"]["met"] is False  # the line row
     assert judged["R-0"]["actual"] == 10.0
     # The verdict names the scope it scored, so a reader never has to guess it.
@@ -204,7 +204,7 @@ def test_coverage_uses_rtl_top_even_when_module_named_instance_passes(tmp_path):
     assert proc.returncode == 0, proc.stderr
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["requirements"][0]["actual"] == 10.0
+    assert env["task_specific"]["requirements"][0]["actual"] == 10.0
 
 
 def test_final_check_review_trip_is_fail_not_pass(tmp_path):
@@ -219,7 +219,7 @@ def test_final_check_review_trip_is_fail_not_pass(tmp_path):
     )
     proc = finalize_final(wd)
     assert proc.returncode == 0, proc.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert "TP-01" in ss["fail_reason"]
 
 
@@ -256,7 +256,7 @@ def test_a_suite_that_did_not_finish_is_not_a_pass(tmp_path):
     assert proc.returncode == 0, proc.stderr
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert "7 declared tests" in env["stage_specific"]["fail_reason"]
+    assert "7 declared tests" in env["task_specific"]["fail_reason"]
 
 
 def test_final_compile_fail_carries_no_coverage_companions(tmp_path):
@@ -265,7 +265,7 @@ def test_final_compile_fail_carries_no_coverage_companions(tmp_path):
     wd = final_workdir(tmp_path)
     (wd / "tb/uvm/agent/m_drv_driver.sv").write_text("// TODO(driver)\n")
     proc = finalize_final(wd)
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert proc.returncode == 0
     assert "requirements" not in ss and "coverage_extractable" not in ss
 
@@ -276,7 +276,7 @@ def test_early_exit_smoke(tmp_path):
     assert proc.returncode == 0
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"]["fail_reason"] == "case X failed"
+    assert env["task_specific"]["fail_reason"] == "case X failed"
 
 
 def test_final_requires_its_three_inputs_exit_2(tmp_path):
@@ -327,7 +327,7 @@ def test_failure_delivers_original_case_evidence(tmp_path):
     assert proc.returncode == 0, proc.stderr
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
-    assert env["stage_specific"] == {"fail_reason": reason, "fix_owner": "simulation"}
+    assert env["task_specific"] == {"fail_reason": reason, "fix_owner": "simulation"}
     assert {"logs", "regression-log.txt", "case-results.json"} <= {
         a["path"] for a in env["artifacts"]
     }
@@ -368,7 +368,7 @@ def test_failed_case_prevents_final_success(tmp_path):
     result = json.loads((wd / "result.json").read_text())
     assert (
         result["status"] == "fail"
-        and "1 tests failed" in result["stage_specific"]["fail_reason"]
+        and "1 tests failed" in result["task_specific"]["fail_reason"]
     )
 
 
@@ -385,7 +385,7 @@ def test_unmarked_violation_can_prevent_final_success(tmp_path):
     result = json.loads((wd / "result.json").read_text())
     assert (
         result["status"] == "fail"
-        and result["stage_specific"]["fix_owner"] == "simulation"
+        and result["task_specific"]["fix_owner"] == "simulation"
     )
 
 

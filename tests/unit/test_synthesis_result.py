@@ -158,7 +158,7 @@ SAMPLE_TIMING = timing_report_text(16.99, 0.95)
 def test_native_timing_units_preserve_slack_and_requirement_verdict(tmp_path, seconds):
     raw = 0.5e-9 / seconds
     timing = timing_report_text(raw).replace("1e-09", str(seconds))
-    reports = stage(tmp_path, timing=timing)
+    reports = prepare_reports(tmp_path, timing=timing)
     rc, data = sp.run(reports, [row("MARGIN", "timing_slack_ns", ">=", 1)])
     assert rc == 0
     assert data["requirements"][0]["actual"] == pytest.approx(0.5)
@@ -170,7 +170,7 @@ def test_timing_without_a_usable_unit_is_not_assumed_ns(unit):
     assert sp.parse_worst_slack_ns(unit + "slack (MET) 1.0\n") is None
 
 
-def stage(tmp_path, area=SAMPLE_AREA, qor=SAMPLE_QOR, timing=SAMPLE_TIMING):
+def prepare_reports(tmp_path, area=SAMPLE_AREA, qor=SAMPLE_QOR, timing=SAMPLE_TIMING):
     """Write area, QOR and setup timing reports; return the reports directory."""
     reports = tmp_path / "reports"
     reports.mkdir(parents=True, exist_ok=True)
@@ -235,7 +235,7 @@ def test_finalize_missing_required_flag_is_blocked(tmp_path):
 
 # ── run() exit-code contract ──────────────────────────────────────────────────
 def test_run_slack_min_regression(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     rc, data = sp.run(reports, [])
     assert rc == 0
     slack = [a for a in data["measurements"] if a["dim"] == "timing_slack_ns"][0]
@@ -244,7 +244,7 @@ def test_run_slack_min_regression(tmp_path):
 
 
 def test_run_area_disambiguation(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     rc, data = sp.run(reports, [])
     assert rc == 0
     area = [a for a in data["measurements"] if a["dim"] == "area_um2"][0]
@@ -252,7 +252,7 @@ def test_run_area_disambiguation(tmp_path):
 
 
 def test_run_judges_each_targeted_row(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     rc, data = sp.run(reports, [AREA_OK, SLACK_OK])
     assert rc == 0
     assert data["requirements"] == [
@@ -272,7 +272,7 @@ def test_run_judges_each_targeted_row(tmp_path):
 
 
 def test_run_a_missed_row_is_still_exit0(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     rc, data = sp.run(reports, [SLACK_TIGHT])
     assert rc == 0  # a miss is a verdict, not a tooling failure
     assert data["requirements"] == [
@@ -286,7 +286,7 @@ def test_run_a_missed_row_is_still_exit0(tmp_path):
 
 
 def test_run_uses_the_engineers_operator(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     strict = row("R-A", "area_um2", "<", 65018.219263)
     loose = row("R-A", "area_um2", "<=", 65018.219263)
     assert sp.run(reports, [strict])[1]["requirements"][0]["met"] is False
@@ -294,7 +294,7 @@ def test_run_uses_the_engineers_operator(tmp_path):
 
 
 def test_run_no_targeted_rows_judges_nothing(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     rc, data = sp.run(reports, [])
     assert rc == 0
     assert (
@@ -303,7 +303,9 @@ def test_run_no_targeted_rows_judges_nothing(tmp_path):
 
 
 def test_run_violated_slack(tmp_path):
-    reports = stage(tmp_path, qor=QOR_VIOLATED, timing=timing_report_text(-0.5))
+    reports = prepare_reports(
+        tmp_path, qor=QOR_VIOLATED, timing=timing_report_text(-0.5)
+    )
     rc, data = sp.run(reports, [row("R-S", "timing_slack_ns", ">=", 0.0)])
     assert rc == 0
     assert data["requirements"][0]["met"] is False
@@ -312,13 +314,13 @@ def test_run_violated_slack(tmp_path):
 
 
 def test_run_unparseable_area_exit3(tmp_path):
-    reports = stage(tmp_path, area=AREA_NO_TOTAL)
+    reports = prepare_reports(tmp_path, area=AREA_NO_TOTAL)
     rc, payload = sp.run(reports, [])
     assert rc == 3 and payload is None  # no verdict on a parse surprise
 
 
 def test_run_unparseable_qor_exit3(tmp_path):
-    reports = stage(tmp_path, qor=QOR_NO_GROUP)
+    reports = prepare_reports(tmp_path, qor=QOR_NO_GROUP)
     rc, payload = sp.run(reports, [])
     assert rc == 3 and payload is None  # no verdict on a parse surprise
 
@@ -332,7 +334,7 @@ def test_run_missing_report_exit1(tmp_path):
 def test_run_returns_no_verdict_after_a_parse_failure(tmp_path):
     # was "removes the stale sidecar": the write-fresh-or-nothing guarantee now lives in the
     # return value — a failed parse yields no payload for finalize to fold.
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     assert sp.run(reports, [])[1] is not None
     (reports / "area.rpt").write_text(AREA_NO_TOTAL)
     assert sp.run(reports, []) == (3, None)
@@ -340,12 +342,14 @@ def test_run_returns_no_verdict_after_a_parse_failure(tmp_path):
 
 def test_run_wns_cross_check_contradiction_exit3(tmp_path):
     # negative per-group slack but a clean design summary -> exit 3
-    reports = stage(tmp_path, qor=QOR_CONTRADICT, timing=timing_report_text(-0.5))
+    reports = prepare_reports(
+        tmp_path, qor=QOR_CONTRADICT, timing=timing_report_text(-0.5)
+    )
     rc, payload = sp.run(reports, [])
     assert rc == 3 and payload is None  # no verdict on a parse surprise
 
 
-# ── finalize / finalize (v4 stage-CLI-tool) ───────────────────────────────
+# ── finalize / finalize (v4 task-CLI-tool) ───────────────────────────────
 def workdir(
     tmp_path, area=SAMPLE_AREA, qor=SAMPLE_QOR, netlist=True, timing=SAMPLE_TIMING
 ):
@@ -367,9 +371,9 @@ def test_finalize_pass_lean_shape(tmp_path):
     wd = workdir(tmp_path)
     assert sp.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    assert env["stage"] == "synthesis"
+    assert env["task"] == "synthesis"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert ss["requirements"] == []
     assert (
         "notes" not in ss and "power_report" not in ss
@@ -380,7 +384,7 @@ def test_finalize_pass_lean_shape(tmp_path):
 def test_finalize_tooling_fail_on_unparseable(tmp_path):
     wd = workdir(tmp_path, area=AREA_NO_TOTAL)  # parser run() returns 3
     assert sp.finalize(wd, [], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fail_reason"] == "synthesis report unparseable"
 
 
@@ -399,7 +403,7 @@ def test_declared_failure_wins_over_a_clean_gate(tmp_path):
         == 0
     )
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert ss["fail_reason"] == "dc_shell segfaulted after write_sdf"
     assert ss["fix_owner"] == "rtl-design"
@@ -432,7 +436,7 @@ def test_finalize_cli_declared_infra_failure(tmp_path):
         text=True,
     )
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert "LICENSE_ERROR" in ss["fail_reason"]
 
 
@@ -478,7 +482,7 @@ def test_recorded_report_judgment_with_placeholder_deliverables(tmp_path):
     shutil.copytree(FIXTURE, wd)
     assert sp.finalize(wd, [AREA_OK], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "pass"
     assert ss["requirements"] == [
         {
@@ -514,14 +518,14 @@ def test_pass_result_is_schema_valid(tmp_path):
     env_schema = json.loads(
         (REPO_ROOT / "framework/references/schemas/envelope.schema.json").read_text()
     )
-    stage_schema = json.loads(
+    task_schema = json.loads(
         (REPO_ROOT / "skills/synthesis/references/result.schema.json").read_text()
     )
     registry = Registry().with_resource(
         "https://veripower.local/schemas/envelope.schema.json",
         Resource.from_contents(env_schema),
     )
-    Draft202012Validator(stage_schema, registry=registry).validate(
+    Draft202012Validator(task_schema, registry=registry).validate(
         env
     )  # raises on invalid
 
@@ -539,8 +543,8 @@ def test_finalize_cli_happy_path(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert (env["stage"], env["status"]) == ("synthesis", "pass")
-    assert env["stage_specific"]["requirements"][0]["id"] == "R-A"
+    assert (env["task"], env["status"]) == ("synthesis", "pass")
+    assert env["task_specific"]["requirements"][0]["id"] == "R-A"
 
 
 def test_declared_verdict_cannot_replace_a_numeric_failure(tmp_path):
@@ -575,14 +579,14 @@ def cli(wd, *extra):
 
 
 def test_finalize_cli_reads_the_ledger_from_dispatch(tmp_path):
-    # Only the rows judged by synthesis are this stage's; a power bound is not.
+    # Only the rows judged by synthesis are this task's; a power bound is not.
     wd = workdir(tmp_path)
     power = row("R-P", "power_mw", "<=", 5.0, judge="power-analysis")
     spec(tmp_path, [AREA_TINY, power])
     r = cli(wd, "--fix-owner", "rtl-design")
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert ss["requirements"] == [
         {
@@ -603,7 +607,7 @@ def test_finalize_cli_no_synthesis_rows_judges_nothing(tmp_path):
     r = cli(wd)
     assert r.returncode == 0, r.stderr
     env = json.loads((wd / "result.json").read_text())
-    assert env["status"] == "pass" and env["stage_specific"]["requirements"] == []
+    assert env["status"] == "pass" and env["task_specific"]["requirements"] == []
 
 
 def test_a_row_without_a_target_takes_the_agents_verdict(tmp_path):
@@ -622,7 +626,7 @@ def test_a_row_without_a_target_takes_the_agents_verdict(tmp_path):
     )
     r = cli(wd, "--requirements", declared)
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert [e["id"] for e in ss["requirements"]] == ["R-A", "R-N"]  # ledger order
     assert ss["requirements"][1]["actual"].startswith("248.6K")
 
@@ -656,7 +660,7 @@ def test_a_declared_miss_fails_the_run(tmp_path):
         "rtl-design",
     )
     assert r.returncode == 0, r.stderr
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert (
         ss["fail_reason"] == "requirement(s) not met: R-N"
         and ss["fix_owner"] == "rtl-design"
@@ -670,7 +674,7 @@ def test_pass_requires_the_full_netlist_trio(tmp_path):
     wd = workdir(tmp_path, netlist=False)
     assert sp.finalize(wd, [], []) == 0
     env = json.loads((wd / "result.json").read_text())
-    ss = env["stage_specific"]
+    ss = env["task_specific"]
     assert env["status"] == "fail"
     assert "out/*_syn.v" in ss["fail_reason"]
 
@@ -681,14 +685,14 @@ def test_partial_netlist_names_only_what_is_absent(tmp_path):
     (wd / "out" / "m_syn.v").write_text("netlist")
     (wd / "out" / "m_syn.sdc").write_text("sdc")
     assert sp.finalize(wd, [], []) == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["fail_reason"] == "netlist incomplete: required out/m_syn.sdf"
 
 
 def test_missing_netlist_outranks_a_missed_row(tmp_path):
     wd = workdir(tmp_path, netlist=False)
     assert sp.finalize(wd, [AREA_TINY], [], fix_owner="rtl-design") == 0
-    ss = json.loads((wd / "result.json").read_text())["stage_specific"]
+    ss = json.loads((wd / "result.json").read_text())["task_specific"]
     assert ss["requirements"][0]["met"] is False  # the miss is still on the record
     assert "netlist incomplete" in ss["fail_reason"]
     assert ss["fix_owner"] == "rtl-design"
@@ -697,12 +701,16 @@ def test_missing_netlist_outranks_a_missed_row(tmp_path):
 def test_uninit_slack_is_unparseable_not_a_pass(tmp_path):
     # An unconstrained run is what bootstrap's fail-closed exists to prevent; when one gets
     # this far the parser must refuse it rather than read `uninit` as a number or as zero.
-    reports = stage(tmp_path, qor=QOR_UNINIT, timing="No constrained timing paths.\n")
+    reports = prepare_reports(
+        tmp_path, qor=QOR_UNINIT, timing="No constrained timing paths.\n"
+    )
     assert sp.run(reports, [SLACK_OK]) == (3, None)
 
 
 def test_uninit_group_does_not_shadow_a_constrained_one(tmp_path):
-    reports = stage(tmp_path, qor=QOR_UNINIT_PLUS_REAL, timing=timing_report_text(6.51))
+    reports = prepare_reports(
+        tmp_path, qor=QOR_UNINIT_PLUS_REAL, timing=timing_report_text(6.51)
+    )
     rc, data = sp.run(reports, [row("R-S", "timing_slack_ns", ">=", 0.0)])
     assert rc == 0 and data["requirements"][0]["met"] is True
     slack = [a for a in data["measurements"] if a["dim"] == "timing_slack_ns"][0]
@@ -727,7 +735,7 @@ def test_precise_timing_not_rounded_qor_controls_the_bound(
     qor = QOR_VIOLATED if value < 0 else SAMPLE_QOR
     qor = re.sub(r"Critical Path Slack:\s*[-+0-9.]+", "Critical Path Slack: 0.00", qor)
     qor = re.sub(r"WNS:\s*[-+0-9.]+", "WNS: 0.00", qor)
-    reports = stage(tmp_path, qor=qor, timing=timing_report_text(value))
+    reports = prepare_reports(tmp_path, qor=qor, timing=timing_report_text(value))
     rc, payload = sp.run(reports, [row("TIME", "timing_slack_ns", op, bound)])
     assert rc == 0
     verdict = payload["requirements"][0]
@@ -736,7 +744,7 @@ def test_precise_timing_not_rounded_qor_controls_the_bound(
 
 
 def test_qor_is_not_a_replacement_for_missing_precise_timing(tmp_path):
-    reports = stage(tmp_path)
+    reports = prepare_reports(tmp_path)
     (reports / "timing_setup.rpt").unlink()
     assert sp.run(reports, [SLACK_OK]) == (1, None)
 

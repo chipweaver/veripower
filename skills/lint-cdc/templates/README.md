@@ -1,7 +1,7 @@
 # lint-cdc run directory
 
-SpyGlass lint + CDC for one module, deployed here by the `lint-cdc` stage's
-bootstrap verb. That skill's own `SKILL.md` is the stage SOP.
+SpyGlass lint + CDC for one module, deployed here by the `lint-cdc` task's
+bootstrap verb. That skill's own `SKILL.md` is the task SOP.
 
 `make help` lists the targets. `make all` runs lint and CDC in a single session and is the
 recommended first run. `make lint` runs `lint_rtl`; `make cdc` runs `cdc_setup`,
@@ -16,5 +16,5 @@ inputs at their sources. It installs missing setup and preserves existing files,
 
 | File | Content |
 |---|---|
-| `scripts/local.sgdc` | This stage's port/clock associations and analysis scope, carried into the next round. SpyGlass reads it after the generated seed and annotations in `scripts/constraints.sgdc` on every run. |
+| `scripts/local.sgdc` | This task's port/clock associations and analysis scope, carried into the next round. SpyGlass reads it after the generated seed and annotations in `scripts/constraints.sgdc` on every run. |
 | `scripts/waiver.tcl` | Reviewed waivers and analysis options, sourced before the goals run. |

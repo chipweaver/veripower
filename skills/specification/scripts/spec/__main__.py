@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line operations for the spec stage."""
+"""Command-line operations for the spec task."""
 
 import argparse
 import json
@@ -12,12 +12,12 @@ from pathlib import Path
 # (python3 …/spec/__main__.py) or via `python3 -m spec`. abspath() is required;
 # the double dirname climbs spec/ -> scripts/. Always `from spec import <mod>`,
 # never a bare `import <mod>`: a bare name binds the top-level slot and collides
-# with the same module name in another stage's package.
+# with the same module name in another task's package.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="spec", description="specification-stage CLI")
+    parser = argparse.ArgumentParser(prog="spec", description="specification-task CLI")
     subcommands = parser.add_subparsers(dest="cmd", required=True)
 
     command_parser = subcommands.add_parser(
@@ -44,7 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--fail-reason",
         default=None,
         help="the one-line reason this round could not deliver; its presence is the failure. "
-        "Absent = the stage delivered what it owes",
+        "Absent = the task delivered what it owes",
     )
 
     return parser

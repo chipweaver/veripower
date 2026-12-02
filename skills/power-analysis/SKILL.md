@@ -83,9 +83,9 @@ logs are in `reports_ptpx/<id>/`. Failed/interrupted calculation output remains 
 Explain the measured conditions, checks, results and limits concisely in `analysis.md`, referencing
 the original evidence. No budget means a measurement report, not compliance with an invented limit.
 
-## Close the stage
+## Close the task
 
-Finalize when this stage's work is complete, or when an unresolved issue must be returned to its
+Finalize when this task's work is complete, or when an unresolved issue must be returned to its
 caller. Changes to acceptance meaning follow the user's actual authorization,
 whether decided by a person or under delegation.
 
@@ -100,7 +100,7 @@ targets with the named scenario, or all scenarios if unnamed. Give evidence-base
 verdicts for rows without numerical targets. Use `--fail-reason` for an invalid or incomplete
 measurement even if reports contain numbers; the CLI cannot infer workload meaning.
 
-Name `--fix-owner` from the evidence, including this stage for its own experiment or calculation.
+Name `--fix-owner` from the evidence, including this task for its own experiment or calculation.
 Leave it unresolved when the cause is unknown.
 
 Exit 0 means `result.json` was written, pass or fail; return `STATUS: DONE` and let the caller route

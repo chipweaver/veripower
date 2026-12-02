@@ -77,7 +77,7 @@ def run(workdir, scaffold=None) -> int:
         report_error(f"missing infra template directory: {infra}")
         return 1
 
-    # The design tree is the CWD (kernel.py + stage-subagent contract). Resolve a
+    # The design tree is the CWD (kernel.py + task-subagent contract). Resolve a
     # relative workdir against it + drop trailing slash.
     tree_root = Path.cwd()
     dest = Path(workdir)
@@ -85,7 +85,7 @@ def run(workdir, scaffold=None) -> int:
         dest = tree_root / dest
     dest = Path(str(dest).rstrip("/"))
 
-    # The rtl-design / scaffold (simulation-plan) stage roots are injected into
+    # The rtl-design / scaffold (simulation-plan) task roots are injected into
     # dispatch.json (dispatch-time), not self-navigated via <module>/....
     inputs = json.loads((dest / "dispatch.json").read_text(encoding="utf-8"))["inputs"]
     rtl_dir = Path(inputs["rtl"])
@@ -136,7 +136,7 @@ def run(workdir, scaffold=None) -> int:
             pass
 
     # Step 2: generate rtl_filelist.f from the injected rtl-files.json (paths anchored at
-    # the ABSOLUTE rtl root). ALWAYS overwrites — a cross-stage-derived filelist must
+    # the ABSOLUTE rtl root). ALWAYS overwrites — a cross-task-derived filelist must
     # re-anchor every round, so this is never no-clobbered.
     from sim.rtl_sources import load_rtl_files, write_rtl_filelist
 

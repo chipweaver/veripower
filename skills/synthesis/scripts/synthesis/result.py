@@ -108,7 +108,7 @@ def run(reports_dir, target_rows) -> tuple[int, dict | None]:
         )
         return 3, None
 
-    # The measurements this stage can make, each carrying the sentence that says what it is.
+    # The measurements this task can make, each carrying the sentence that says what it is.
     # A verdict is built from one of these, so a dim with no measurement behind it is a named
     # refusal rather than a KeyError, and the verdict travels with what it measured.
     measurements = [
@@ -128,7 +128,7 @@ def run(reports_dir, target_rows) -> tuple[int, dict | None]:
         m = by_dim.get(dim)
         if m is None:
             raise ValueError(
-                f"{r['id']} is judged by synthesis with target dim {dim!r}, which this stage "
+                f"{r['id']} is judged by synthesis with target dim {dim!r}, which this task "
                 f"does not measure (it measures {sorted(by_dim)}) — the row names the wrong "
                 f"judge, or the dim is wrong"
             )
@@ -151,7 +151,7 @@ def run(reports_dir, target_rows) -> tuple[int, dict | None]:
 
 
 # ── finalize: assemble the result.json ───────────────────────────────────────
-STAGE = "synthesis"
+TASK = "synthesis"
 COMPARISONS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 FAIL_REASON = {
     "missing": "synthesis report missing",
@@ -191,7 +191,7 @@ def enumerate_artifacts(workdir) -> list[dict]:
 
 
 def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if fail_reason is not None:
         if not fail_reason.strip():
@@ -201,15 +201,15 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
             )
             return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -222,23 +222,23 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
         workdir = Path(workdir)
         reports = workdir / "reports"
         if fail_reason is not None:
-            stage_specific = {"fail_reason": fail_reason}
+            task_specific = {"fail_reason": fail_reason}
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
             return _write_result(
                 status="fail",
-                stage_specific=stage_specific,
+                task_specific=task_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
         exit_code, actual = run(reports, [r for r in rows if "target" in r])
         if exit_code != 0:
             token = "missing" if exit_code == 1 else "unparseable"
-            stage_specific = {"fail_reason": FAIL_REASON[token]}
+            task_specific = {"fail_reason": FAIL_REASON[token]}
             if fix_owner:
-                stage_specific["fix_owner"] = fix_owner
+                task_specific["fix_owner"] = fix_owner
             return _write_result(
                 status="fail",
-                stage_specific=stage_specific,
+                task_specific=task_specific,
                 artifacts=enumerate_artifacts(workdir),
             )
         judged = requirements.merge(rows, actual["requirements"], declared)
@@ -251,22 +251,20 @@ def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
             if version_match
             else "Design Compiler unknown"
         )
-        stage_specific = {"tool": tool, "requirements": judged}
+        task_specific = {"tool": tool, "requirements": judged}
         missing = missing_netlist(workdir)
         if missing:
             status = "fail"
-            stage_specific["fail_reason"] = (
+            task_specific["fail_reason"] = (
                 f"netlist incomplete: required {', '.join(missing)}"
             )
         elif status == "fail":
-            stage_specific["fail_reason"] = (
-                f"requirement(s) not met: {', '.join(unmet)}"
-            )
+            task_specific["fail_reason"] = f"requirement(s) not met: {', '.join(unmet)}"
         if status == "fail" and fix_owner:
-            stage_specific["fix_owner"] = fix_owner
+            task_specific["fix_owner"] = fix_owner
         return _write_result(
             status=status,
-            stage_specific=stage_specific,
+            task_specific=task_specific,
             artifacts=enumerate_artifacts(workdir),
         )
     except (OSError, ValueError) as exc:

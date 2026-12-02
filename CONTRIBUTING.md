@@ -24,17 +24,18 @@ be wrong and are open to revision.
 
 | Area | Location |
 |---|---|
-| Stage work, instructions and EDA tools | `skills/<stage>/` |
+| Task work, instructions and EDA tools | `skills/<task>/` |
 | Scheduling, event history and artifact provenance | `framework/scripts/` |
 | Claude Code integration | `.claude-plugin/` manifests, `.claude/` implementation |
 | opencode integration | `.opencode/` |
 | DeepSeek Harness integration | `.dsh/` |
 | Codex integration | `.codex-plugin/` |
 
-For a stage change, follow its inputs through the skill, scripts and outputs. Keep
-commands, callers and result readers consistent. A new stage also needs registration
+For a task change, follow its inputs through the skill, scripts and outputs. Keep
+commands, callers and result readers consistent. A new task also needs registration
 in [rules.py](framework/scripts/rules.py); dependencies are derived from its inputs.
-See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the current scheduling and provenance model.
+See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for task responsibilities, composition,
+scheduling and provenance.
 The [framework guide](framework/README.md) maps its files and consumers.
 
 Skills may link to references and scripts. They should be usable from an installed

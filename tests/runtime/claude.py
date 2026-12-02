@@ -14,7 +14,7 @@ requests = []
 phase = {"parent": 0, "child": 0}
 child_done = threading.Event()
 child_requests = []
-REMINDER = "VeriPower: if you just launched a stage executor"
+REMINDER = "VeriPower: if you just launched a task executor"
 (ROOT / "command.py").write_text(
     "from pathlib import Path\nPath('executed').write_text('yes')\nprint('ordinary command')\n"
 )

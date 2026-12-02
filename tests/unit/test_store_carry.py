@@ -61,14 +61,14 @@ def test_carry_is_copy_not_hardlink_and_writable(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "stage", ["lint-cdc", "synthesis", "timing-analysis", "power-analysis"]
+    "task", ["lint-cdc", "synthesis", "timing-analysis", "power-analysis"]
 )
 def test_tool_carry_preserves_published_setup_and_measurements(
-    tmp_path, monkeypatch, stage
+    tmp_path, monkeypatch, task
 ):
     monkeypatch.chdir(tmp_path)
-    directory = "Verification" if stage == "power-analysis" else "Design"
-    c = canon(tmp_path, f"{directory}/{stage}")
+    directory = "Verification" if task == "power-analysis" else "Design"
+    c = canon(tmp_path, f"{directory}/{task}")
     files = {
         "scripts/helper.tcl": "authored helper",
         "config.tcl": "source scripts/helper.tcl",
@@ -83,7 +83,7 @@ def test_tool_carry_preserves_published_setup_and_measurements(
     (c / "dispatch.json").write_text("{}")
     wd = c / "runs" / "2"
     wd.mkdir(parents=True)
-    store.carry_self(Path("m"), stage, wd)
+    store.carry_self(Path("m"), task, wd)
     for name, content in files.items():
         assert (wd / name).read_text() == content
         (wd / name).write_text("changed")
@@ -100,14 +100,14 @@ def test_first_run_no_canonical_is_noop(tmp_path, monkeypatch):
     assert list(wd.iterdir()) == []
 
 
-def test_no_canonical_stage_dir_is_noop(tmp_path, monkeypatch):
+def test_no_canonical_task_dir_is_noop(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "m").mkdir(parents=True)  # module exists, Design/specification does not
     wd = tmp_path / "wd"
     wd.mkdir()
     store.carry_self(
         Path("m"), "specification", wd
-    )  # drives `not stage_dir.is_dir()` early return
+    )  # drives `not task_dir.is_dir()` early return
     assert list(wd.iterdir()) == []
 
 
@@ -137,16 +137,16 @@ def test_internal_aliases_survive_carry_and_edit_only_new_copy(
     tmp_path, rule, absolute
 ):
     root = tmp_path / "module with spaces"
-    stage = root.joinpath(*store.rules.RULES[rule].workdir_root)
-    real = stage / "products/data.txt"
+    task = root.joinpath(*store.rules.RULES[rule].workdir_root)
+    real = task / "products/data.txt"
     real.parent.mkdir(parents=True)
     real.write_text("before")
-    alias = stage / "alias"
+    alias = task / "alias"
     alias.symlink_to(real.parent if absolute else "products", target_is_directory=True)
-    (stage / "file.txt").symlink_to(real if absolute else "products/data.txt")
-    (stage / "chain.txt").symlink_to("file.txt")
-    (stage / "through-dir.txt").symlink_to("alias/data.txt")
-    wd = stage / "runs/1"
+    (task / "file.txt").symlink_to(real if absolute else "products/data.txt")
+    (task / "chain.txt").symlink_to("file.txt")
+    (task / "through-dir.txt").symlink_to("alias/data.txt")
+    wd = task / "runs/1"
     wd.mkdir(parents=True)
     store.carry_self(root, rule, wd)
     for name in ["alias/data.txt", "file.txt", "chain.txt", "through-dir.txt"]:
@@ -155,7 +155,7 @@ def test_internal_aliases_survive_carry_and_edit_only_new_copy(
     for name in ["products/data.txt", "alias/data.txt", "file.txt", "through-dir.txt"]:
         assert (wd / name).read_text() == "after"
     assert real.read_text() == "before"
-    # The copy remains self-contained when moved away from the old stage.
+    # The copy remains self-contained when moved away from the old task.
     moved = tmp_path / "relocated"
     wd.rename(moved)
     assert (moved / "chain.txt").read_text() == "after"
@@ -164,8 +164,8 @@ def test_internal_aliases_survive_carry_and_edit_only_new_copy(
 
 def test_external_directory_and_old_run_reference_are_materialized(tmp_path):
     root = tmp_path / "m"
-    stage = root / "Design/synthesis"
-    old = stage / "runs/1"
+    task = root / "Design/synthesis"
+    old = task / "runs/1"
     old.mkdir(parents=True)
     (old / "netlist.v").write_text("old netlist")
     external = tmp_path / "external"
@@ -174,9 +174,9 @@ def test_external_directory_and_old_run_reference_are_materialized(tmp_path):
     (external / "alias.lib").symlink_to("cell.lib")
     (external / "cell.lib").chmod(0o444)
     external.chmod(0o555)
-    (stage / "library").symlink_to(external, target_is_directory=True)
-    (stage / "netlist.v").symlink_to(old / "netlist.v")
-    wd = stage / "runs/2"
+    (task / "library").symlink_to(external, target_is_directory=True)
+    (task / "netlist.v").symlink_to(old / "netlist.v")
+    wd = task / "runs/2"
     wd.mkdir()
     try:
         store.carry_self(root, "synthesis", wd)
@@ -197,12 +197,12 @@ def test_external_directory_and_old_run_reference_are_materialized(tmp_path):
 
 def test_missing_reference_is_an_error_not_a_silent_omission(tmp_path):
     root = tmp_path / "m"
-    stage = root / "Design/rtl-design"
-    wd = stage / "runs/1"
+    task = root / "Design/rtl-design"
+    wd = task / "runs/1"
     wd.mkdir(parents=True)
-    (stage / "file.v").write_text("original")
-    (stage / "alias.v").symlink_to("file.v")
-    (stage / "missing.v").symlink_to(tmp_path / "absent.v")
+    (task / "file.v").write_text("original")
+    (task / "alias.v").symlink_to("file.v")
+    (task / "missing.v").symlink_to(tmp_path / "absent.v")
     with pytest.raises(FileNotFoundError):
         store.carry_self(root, "rtl-design", wd)
     assert list(wd.iterdir()) == []
@@ -213,22 +213,22 @@ def test_missing_reference_is_an_error_not_a_silent_omission(tmp_path):
     assert (wd / "missing.v").read_text() == "repaired"
 
 
-@pytest.mark.parametrize("cycle", ["external", "stage"])
+@pytest.mark.parametrize("cycle", ["external", "task"])
 def test_materialization_does_not_recurse_through_its_source_or_destination(
     tmp_path, cycle
 ):
     root = tmp_path / "m"
-    stage = root / "Design/synthesis"
-    wd = stage / "runs/1"
+    task = root / "Design/synthesis"
+    wd = task / "runs/1"
     wd.mkdir(parents=True)
     external = tmp_path / "external"
     external.mkdir()
     other = tmp_path / "other"
     other.mkdir()
     (other / "back").symlink_to(external, target_is_directory=True)
-    target = other if cycle == "external" else stage
+    target = other if cycle == "external" else task
     (external / "back").symlink_to(target, target_is_directory=True)
-    (stage / "linked").symlink_to(external, target_is_directory=True)
+    (task / "linked").symlink_to(external, target_is_directory=True)
     with pytest.raises(ValueError, match="recursive directory reference"):
         store.carry_self(root, "synthesis", wd)
     assert list(wd.iterdir()) == []

@@ -2,22 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://veripower.local/skills/timing-analysis/result.schema.json",
   "title": "timing-analysis result.json contract",
-  "description": "Timing measurements and requirement judgments. Setup/hold classify the reported paths. The stage owner assesses analysis scope and exceptions from the native reports and records unresolved issues through fail_reason.",
+  "description": "Timing measurements and requirement judgments. Setup/hold classify the reported paths. The task owner assesses analysis scope and exceptions from the native reports and records unresolved issues through fail_reason.",
   "allOf": [
     {
       "$ref": "https://veripower.local/schemas/envelope.schema.json"
     },
     {
       "properties": {
-        "stage": {
+        "task": {
           "const": "timing-analysis"
         },
-        "stage_specific": {
+        "task_specific": {
           "type": "object",
           "properties": {
             "fix_owner": {
               "type": "string",
-              "description": "Repair stage supported by the evidence: this stage or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
+              "description": "Repair task supported by the evidence: this task or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
             },
             "fail_reason": {
               "type": "string",
@@ -76,7 +76,7 @@
             },
             "requirements": {
               "type": "array",
-              "description": "One verdict per requirement assigned to this stage. Supported numerical targets are computed from reports; other judgments are supplied through finalize --requirements.",
+              "description": "One verdict per requirement assigned to this task. Supported numerical targets are computed from reports; other judgments are supplied through finalize --requirements.",
               "items": {
                 "$ref": "https://veripower.local/schemas/envelope.schema.json#/$defs/requirement_verdict"
               }
@@ -86,7 +86,7 @@
         }
       },
       "required": [
-        "stage_specific"
+        "task_specific"
       ]
     },
     {
@@ -102,7 +102,7 @@
       },
       "then": {
         "properties": {
-          "stage_specific": {
+          "task_specific": {
             "required": [
               "timing",
               "requirements"
@@ -124,7 +124,7 @@
       },
       "then": {
         "properties": {
-          "stage_specific": {
+          "task_specific": {
             "required": [
               "fail_reason"
             ]

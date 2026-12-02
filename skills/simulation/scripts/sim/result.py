@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Close functional verification from current artifacts and the stage owner's judgment.
+"""Close functional verification from current artifacts and the task owner's judgment.
 
 Final closure checks materialization, review markers, coverage and case results.
 An explicit fail_reason records unresolved work. Exit 0 means a pass/fail result was
@@ -21,7 +21,7 @@ from sim.checks import (
 )
 from sim.plan import load_plan
 
-STAGE = "simulation"
+TASK = "simulation"
 
 
 def final_gate(workdir: Path, plan_dir: Path, requirements: Path, check_review):
@@ -29,7 +29,7 @@ def final_gate(workdir: Path, plan_dir: Path, requirements: Path, check_review):
     Returns (ok, verdict, phase, fail_reason); the earliest wave to fail wins, in the
     order the waves ran: materialization, check-adequacy review, coverage.
 
-    Unresolved review markers are retained as a closure barrier. The stage owner also
+    Unresolved review markers are retained as a closure barrier. The task owner also
     assesses unmarked findings against their evidence before invoking final closure."""
     scaffold_doc = load_plan(plan_dir)
     materialization_issues = materialization_errors(Path(workdir), scaffold_doc)
@@ -131,7 +131,7 @@ def finalize(
     fail_reason=None,
     fix_owner=None,
 ) -> int:
-    """Assess the stage and write its result. Input or I/O errors leave no current result."""
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
     (Path(workdir) / "result.json").unlink(missing_ok=True)
     if (
         phase != "final"
@@ -141,17 +141,17 @@ def finalize(
         print("[sim finalize] BLOCKED: empty --fail-reason", file=sys.stderr)
         return 2
 
-    def _write_result(*, status, stage_specific, artifacts):
+    def _write_result(*, status, task_specific, artifacts):
         if status == "fail" and fix_owner:
-            stage_specific = {**stage_specific, "fix_owner": fix_owner}
+            task_specific = {**task_specific, "fix_owner": fix_owner}
         result = {
-            "stage": STAGE,
+            "task": TASK,
             "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%dT%H:%M:%SZ"
             ),
             "status": status,
             "artifacts": artifacts,
-            "stage_specific": stage_specific,
+            "task_specific": task_specific,
         }
         result_path = Path(workdir) / "result.json"
         temporary_path = result_path.with_suffix(".json.tmp")
@@ -166,19 +166,19 @@ def finalize(
         if phase != "final" or fail_reason is not None:
             return _write_result(
                 status="fail",
-                stage_specific={"fail_reason": fail_reason},
+                task_specific={"fail_reason": fail_reason},
                 artifacts=artifacts,
             )
         ok, gate, failed_phase, failure_reason = final_gate(
             workdir, scaffold, requirements, check_review
         )
         if not ok:
-            stage_specific = {"fail_reason": failure_reason}
+            task_specific = {"fail_reason": failure_reason}
             if failed_phase == "coverage":
-                stage_specific["coverage_extractable"] = gate["coverage_extractable"]
-                stage_specific["requirements"] = gate["requirements"]
+                task_specific["coverage_extractable"] = gate["coverage_extractable"]
+                task_specific["requirements"] = gate["requirements"]
             return _write_result(
-                status="fail", stage_specific=stage_specific, artifacts=artifacts
+                status="fail", task_specific=task_specific, artifacts=artifacts
             )
         cases = read_case_counts(workdir)
         if cases["not_run"] or cases["failed"]:
@@ -187,16 +187,16 @@ def finalize(
                 reasons.append(f"{cases['failed']} tests failed")
             if cases["not_run"]:
                 reasons.append(f"{cases['not_run']} declared tests produced no result")
-            stage_specific = {
+            task_specific = {
                 "total_cases": cases["total"],
                 "passed": cases["passed"],
                 "failed": cases["failed"],
                 "fail_reason": "; ".join(reasons),
             }
             return _write_result(
-                status="fail", stage_specific=stage_specific, artifacts=artifacts
+                status="fail", task_specific=task_specific, artifacts=artifacts
             )
-        stage_specific = {
+        task_specific = {
             "total_cases": cases["total"],
             "passed": cases["passed"],
             "failed": cases["failed"],
@@ -204,7 +204,7 @@ def finalize(
             "requirements": gate["requirements"],
         }
         return _write_result(
-            status="pass", stage_specific=stage_specific, artifacts=artifacts
+            status="pass", task_specific=task_specific, artifacts=artifacts
         )
     except (OSError, ValueError) as exc:
         print(f"[sim finalize] BLOCKED: {exc}", file=sys.stderr)

@@ -1,7 +1,7 @@
 """Composition and lifecycle checks against the shipped engine and CLI.
 
-Stage deliveries are synthetic and use the existing stage schemas and publisher.
-The expected relationships come from the stage audit, not the closure under test.
+Task deliveries are synthetic and use the existing task schemas and publisher.
+The expected relationships come from the task audit, not the closure under test.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from test_kernel_cli import STAGE_FILES, STAGE_SPECIFIC
+from test_kernel_cli import TASK_FILES, TASK_SPECIFIC
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "framework/scripts"))
@@ -66,12 +66,12 @@ EXPECTED = {
         "power-analysis",
     },
 }
-STAGES = tuple(EXPECTED)
+TASKS = tuple(EXPECTED)
 GOALS = [
-    goals for size in range(1, len(STAGES) + 1) for goals in combinations(STAGES, size)
+    goals for size in range(1, len(TASKS) + 1) for goals in combinations(TASKS, size)
 ]
 
-# Materials with different consumer sets, independently audited against stage inputs.
+# Materials with different consumer sets, independently audited against task inputs.
 REWORK_MATERIALS = {
     "specification": ("design.md", {"simulation-plan", "rtl-design", "power-analysis"}),
     "simulation-plan": ("verification-plan.md", {"simulation"}),
@@ -96,7 +96,7 @@ def data_ancestors(name, parents):
 
 REPAIR_CASES = [
     (failed, owner)
-    for failed in STAGES
+    for failed in TASKS
     for owner in sorted({failed} | data_ancestors(failed, DIRECT))
 ]
 
@@ -180,8 +180,8 @@ class Flow:
 
     def write_result(self, execution, *, fail=False, owner=None, edits=None):
         """Prepare a synthetic delivery independently of its collection."""
-        stage, workdir = execution["rule"], Path(execution["workdir"])
-        files = {**STAGE_FILES[stage], "probe.txt": stage}
+        task, workdir = execution["rule"], Path(execution["workdir"])
+        files = {**TASK_FILES[task], "probe.txt": task}
         for relative, content in files.items():
             path = workdir / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -189,7 +189,7 @@ class Flow:
                 path.write_text(content)
         for relative, content in (edits or {}).items():
             (workdir / relative).write_text(content)
-        specific = dict(STAGE_SPECIFIC[stage])
+        specific = dict(TASK_SPECIFIC[task])
         if fail:
             specific["fail_reason"] = "Synthetic engineering finding"
         if owner:
@@ -197,26 +197,26 @@ class Flow:
         (workdir / "result.json").write_text(
             json.dumps(
                 {
-                    "stage": stage,
+                    "task": task,
                     "produced_at": datetime.now(timezone.utc).isoformat(),
                     "status": "fail" if fail else "pass",
-                    "stage_specific": specific,
+                    "task_specific": specific,
                     "artifacts": [{"path": name} for name in files],
                 }
             )
         )
 
     def collect(self, execution, verdict="pass"):
-        stage, run = execution["rule"], execution["run"]
-        assert self.decide(wake=f"{stage}:{run}") == {
+        task, run = execution["rule"], execution["run"]
+        assert self.decide(wake=f"{task}:{run}") == {
             "action": "REAP",
-            "rule": stage,
+            "rule": task,
             "run": run,
         }
         result = (
-            self.call("reap", "--rule", stage, "--run", str(run))
+            self.call("reap", "--rule", task, "--run", str(run))
             if self.cli
-            else kernel.cmd_reap(self.workspace, stage, run)
+            else kernel.cmd_reap(self.workspace, task, run)
         )
         assert result["ok"] and result["verdict"] == verdict, result
 
@@ -239,7 +239,7 @@ class Flow:
         raise AssertionError("synthetic acyclic flow did not converge")
 
 
-def test_all_stage_relationships_match_the_audited_consumers():
+def test_all_task_relationships_match_the_audited_consumers():
     assert set(DIRECT) == set(rules.RULES)
     for name, parents in DIRECT.items():
         assert rules.input_producers(name) == parents, name
@@ -260,7 +260,7 @@ def test_all_stage_relationships_match_the_audited_consumers():
 
 
 @pytest.mark.parametrize("goals", GOALS)
-def test_every_target_combination_uses_only_necessary_stages(tmp_path, goals):
+def test_every_target_combination_uses_only_necessary_tasks(tmp_path, goals):
     flow = Flow(tmp_path / "module")
     registry = dict(rules.RULES)
     flow.configure(goals)
@@ -270,12 +270,12 @@ def test_every_target_combination_uses_only_necessary_stages(tmp_path, goals):
     status = kernel.cmd_status(flow.workspace)
     assert status["targets"] == sorted(goals)
     assert set(status["required"]) == expected
-    assert set(status["stages"]) == set(STAGES)
+    assert set(status["tasks"]) == set(TASKS)
     assert rules.RULES == registry
 
 
-@pytest.mark.parametrize("first", STAGES)
-@pytest.mark.parametrize("second", STAGES)
+@pytest.mark.parametrize("first", TASKS)
+@pytest.mark.parametrize("second", TASKS)
 def test_completed_target_changes_reuse_evidence(tmp_path, first, second):
     flow = Flow(tmp_path / "module")
     flow.configure([first])
@@ -287,7 +287,7 @@ def test_completed_target_changes_reuse_evidence(tmp_path, first, second):
 @pytest.mark.parametrize("graph", range(12))
 def test_generated_dependency_and_check_graphs(tmp_path, monkeypatch, graph):
     rng = random.Random(20261127 + graph)
-    order = rng.sample(list(STAGES), len(STAGES))
+    order = rng.sample(list(TASKS), len(TASKS))
     monkeypatch.setattr(rules, "ADVISORY_ORDER", {})
     expected, data_parents = {}, {}
     for index, name in enumerate(order):
@@ -312,20 +312,20 @@ def test_generated_dependency_and_check_graphs(tmp_path, monkeypatch, graph):
         )
         expected[name] = {name}.union(*(expected[p] for p in parents | checks))
     for index, goals in enumerate(
-        [*[(n,) for n in STAGES], STAGES, tuple(rng.sample(list(STAGES), 3))]
+        [*[(n,) for n in TASKS], TASKS, tuple(rng.sample(list(TASKS), 3))]
     ):
         flow = Flow(tmp_path / f"module-{index}")
         flow.configure(goals)
         opened = flow.drive(lambda pending: rng.randrange(len(pending)))
         assert set(opened) == set().union(*(expected[n] for n in goals))
         assert len(opened) == len(set(opened))
-        if goals == STAGES:
+        if goals == TASKS:
             failure_candidates = [name for name in order if data_parents[name]]
             failed = rng.choice(failure_candidates or order)
             owners = data_ancestors(failed, data_parents)
             owner = rng.choice(sorted(owners)) if owners else failed
             for revision, rewritten in enumerate(
-                [set(), set(STAGES), {name for name in STAGES if rng.random() < 0.5}]
+                [set(), set(TASKS), {name for name in TASKS if rng.random() < 0.5}]
             ):
                 execution = kernel.cmd_dispatch(flow.workspace, failed, None)
                 assert execution["ok"]
@@ -357,7 +357,7 @@ def test_generated_dependency_and_check_graphs(tmp_path, monkeypatch, graph):
                 assert len(opened) == len(set(opened))
                 assert all(
                     cell == "valid"
-                    for cell in kernel.cmd_status(flow.workspace)["stages"].values()
+                    for cell in kernel.cmd_status(flow.workspace)["tasks"].values()
                 )
 
 
@@ -367,14 +367,14 @@ def test_every_repair_owner_preserves_revalidation_and_evidence_reuse(
     tmp_path, failed, owner, changed
 ):
     flow = Flow(tmp_path / "module")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     assert kernel.cmd_signoff(flow.workspace, "fixture", "synthetic full evidence")[
         "ok"
     ]
     flow.configure([failed])
-    stage_root = flow.root.joinpath(*rules.RULES[failed].workdir_root)
-    (stage_root / "probe.txt").write_text("A finding requires a fresh assessment")
+    task_root = flow.root.joinpath(*rules.RULES[failed].workdir_root)
+    (task_root / "probe.txt").write_text("A finding requires a fresh assessment")
     assessment = flow.launch(flow.decide())
     assert assessment["rule"] == failed
     flow.finish(assessment, fail=True, owner=owner)
@@ -390,7 +390,7 @@ def test_every_repair_owner_preserves_revalidation_and_evidence_reuse(
     assert not kernel.cmd_signoff(flow.workspace, "fixture", "repair still running")[
         "ok"
     ]
-    assert flow.configure([name for name in STAGES if name != failed])["ok"] is False
+    assert flow.configure([name for name in TASKS if name != failed])["ok"] is False
     # Restore the declared goal file after the refused update; the saved goal is fixed.
     assert flow.configure([failed])["ok"]
     material, consumers = REWORK_MATERIALS[owner]
@@ -406,7 +406,7 @@ def test_every_repair_owner_preserves_revalidation_and_evidence_reuse(
         *(EXPECTED[name] for name in {failed, owner} | expected)
     )
     assert set(status["required"]) == expected_scope
-    assert all(state == "valid" for state in status["stages"].values())
+    assert all(state == "valid" for state in status["tasks"].values())
     assert not status["signed_off"]
     assert kernel.cmd_signoff(flow.workspace, "fixture", "revised synthetic evidence")[
         "ok"
@@ -483,7 +483,7 @@ def test_real_cli_configuration_snapshot_fixed_targets_and_retarget(tmp_path):
     )
     flow.configure(["timing-analysis"])
     assert flow.drive() == ["timing-analysis"]
-    assert flow.call("status")["stages"]["simulation"] == "missing"
+    assert flow.call("status")["tasks"]["simulation"] == "missing"
 
 
 def test_real_cli_acceptance_scope_and_uncollected_work(tmp_path):
@@ -531,7 +531,7 @@ def test_no_implicit_full_pipeline_and_standalone_collection(tmp_path):
     assert flow.decide()["action"] == "ESCALATE"
 
 
-@pytest.mark.parametrize("target", STAGES)
+@pytest.mark.parametrize("target", TASKS)
 def test_selection_after_source_revision_uses_current_evidence(tmp_path, target):
     flow = Flow(tmp_path / "module")
     flow.configure(["synthesis"])
@@ -602,7 +602,7 @@ def test_same_active_configuration_is_idempotent_and_no_global_module_state(tmp_
 
 
 @pytest.mark.parametrize(
-    "goals", [(name,) for name in STAGES] + [("simulation", "synthesis")]
+    "goals", [(name,) for name in TASKS] + [("simulation", "synthesis")]
 )
 def test_reapplying_completed_configuration_preserves_history_and_acceptance(
     tmp_path, goals
@@ -793,7 +793,7 @@ def test_switches_do_not_discard_failure_repair_or_change_impact(
     tmp_path, failed, owner, changed
 ):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     flow.configure([failed])
     (flow.root.joinpath(*rules.RULES[failed].workdir_root) / "probe.txt").write_text(
@@ -801,9 +801,9 @@ def test_switches_do_not_discard_failure_repair_or_change_impact(
     )
     assessment = flow.launch(flow.decide())
     flow.finish(assessment, fail=True, owner=owner)
-    # Adopt a goal that does not itself ask for the failed stage (except spec self-failure).
+    # Adopt a goal that does not itself ask for the failed task (except spec self-failure).
     assert flow.configure(["specification"])["ok"]
-    assert failed in facts.required_stages(
+    assert failed in facts.required_tasks(
         flow.workspace, store.read_events(flow.workspace)
     )
     repair = flow.decide()
@@ -825,7 +825,7 @@ def test_switches_do_not_discard_failure_repair_or_change_impact(
     assert len(opened) == len(expected)
     assert all(
         facts.proof_valid(flow.workspace, store.read_events(flow.workspace), n)
-        for n in STAGES
+        for n in TASKS
     )
     assert kernel.cmd_signoff(flow.workspace, "exploration", "current evidence")["ok"]
     assert kernel.cmd_status(flow.workspace)["signed_off"]
@@ -833,7 +833,7 @@ def test_switches_do_not_discard_failure_repair_or_change_impact(
 
 def test_new_publications_propagate_after_repeated_goal_changes(tmp_path):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     execution = kernel.cmd_dispatch(flow.workspace, "rtl-design", None)
     flow.finish(execution, edits={"src/top.v": "module top; wire revised; endmodule"})
@@ -865,7 +865,7 @@ def test_new_publications_propagate_after_repeated_goal_changes(tmp_path):
 
 def test_consumed_version_is_from_dispatch_not_the_order_of_collection(tmp_path):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     consumer = kernel.cmd_dispatch(flow.workspace, "simulation", None)
     producer = kernel.cmd_dispatch(flow.workspace, "rtl-design", None)
@@ -873,7 +873,7 @@ def test_consumed_version_is_from_dispatch_not_the_order_of_collection(tmp_path)
     flow.finish(producer, edits={"src/top.v": "module top; wire revised; endmodule"})
     flow.finish(consumer)  # Its proof still records the input taken at dispatch.
     assert flow.configure(["specification"])["ok"]
-    assert "simulation" in facts.required_stages(
+    assert "simulation" in facts.required_tasks(
         flow.workspace, store.read_events(flow.workspace)
     )
     assert set(flow.drive()) == {"lint-cdc", "synthesis", "simulation"}
@@ -884,7 +884,7 @@ def test_generated_goal_changes_preserve_actual_propagation(
     tmp_path, monkeypatch, graph
 ):
     rng = random.Random(20261201 + graph)
-    order = rng.sample(list(STAGES), len(STAGES))
+    order = rng.sample(list(TASKS), len(TASKS))
     parents = {}
     monkeypatch.setattr(rules, "ADVISORY_ORDER", {})
     for index, name in enumerate(order):
@@ -908,7 +908,7 @@ def test_generated_goal_changes_preserve_actual_propagation(
             ),
         )
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive(lambda pending: rng.randrange(len(pending)))
     owner = rng.choice([n for n in order if any(n in ps for ps in parents.values())])
     execution = kernel.cmd_dispatch(flow.workspace, owner, None)
@@ -920,7 +920,7 @@ def test_generated_goal_changes_preserve_actual_propagation(
             affected.add(name)
             if name in rewritten:
                 changed.add(name)
-    assert flow.configure(rng.sample(list(STAGES), 2))["ok"]
+    assert flow.configure(rng.sample(list(TASKS), 2))["ok"]
     opened = []
     for _ in range(20):
         action = flow.decide()
@@ -934,12 +934,12 @@ def test_generated_goal_changes_preserve_actual_propagation(
             if action["rule"] in rewritten
             else None,
         )
-        assert flow.configure(rng.sample(list(STAGES), 2))["ok"]
+        assert flow.configure(rng.sample(list(TASKS), 2))["ok"]
     assert set(opened) == affected
     assert len(opened) == len(affected)
     assert all(
         facts.proof_valid(flow.workspace, store.read_events(flow.workspace), n)
-        for n in STAGES
+        for n in TASKS
     )
 
 
@@ -959,7 +959,7 @@ def test_blocked_consumer_still_owes_revalidation_of_a_published_change(
     tmp_path, owner, consumer
 ):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     material, affected = REWORK_MATERIALS[owner]
     execution = kernel.cmd_dispatch(flow.workspace, owner, None)
@@ -968,62 +968,62 @@ def test_blocked_consumer_still_owes_revalidation_of_a_published_change(
     assert execution["ok"], execution
     flow.collect(execution, "blocked")
     assert flow.configure(["specification"])["ok"]
-    assert consumer in facts.required_stages(
+    assert consumer in facts.required_tasks(
         flow.workspace, store.read_events(flow.workspace)
     )
     assert set(flow.drive()) == affected
 
 
-@pytest.mark.parametrize("stage", STAGES)
-def test_first_blocked_attempt_does_not_create_a_permanent_new_goal(tmp_path, stage):
+@pytest.mark.parametrize("task", TASKS)
+def test_first_blocked_attempt_does_not_create_a_permanent_new_goal(tmp_path, task):
     flow = Flow(tmp_path / "workspace")
-    flow.configure([stage])
+    flow.configure([task])
     for _ in range(20):
         action = flow.decide()
         assert action["action"] == "DISPATCH"
         execution = flow.launch(action)
-        if execution["rule"] == stage:
+        if execution["rule"] == task:
             flow.collect(execution, "blocked")
             break
         flow.finish(execution)
     assert flow.configure(["specification"])["ok"]
-    assert flow.drive() == (["specification"] if stage == "specification" else [])
+    assert flow.drive() == (["specification"] if task == "specification" else [])
 
 
-@pytest.mark.parametrize("stage", STAGES)
+@pytest.mark.parametrize("task", TASKS)
 @pytest.mark.parametrize("last_assessment", ["pass", "fail"])
 @pytest.mark.parametrize("selected", [False, True])
 def test_historical_assessment_is_not_current_evidence(
-    tmp_path, stage, last_assessment, selected
+    tmp_path, task, last_assessment, selected
 ):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     assert kernel.cmd_signoff(flow.workspace, "review", "baseline evidence")["ok"]
     if last_assessment == "fail":
-        execution = kernel.cmd_dispatch(flow.workspace, stage, None)
+        execution = kernel.cmd_dispatch(flow.workspace, task, None)
         assert execution["ok"]
-        flow.finish(execution, fail=True, owner=stage)
-    execution = kernel.cmd_dispatch(flow.workspace, stage, None)
+        flow.finish(execution, fail=True, owner=task)
+    execution = kernel.cmd_dispatch(flow.workspace, task, None)
     assert execution["ok"]
     flow.collect(execution, "blocked")
     goals = (
-        [stage]
+        [task]
         if selected
-        else ["simulation-plan" if stage == "specification" else "specification"]
+        else ["simulation-plan" if task == "specification" else "specification"]
     )
     assert flow.configure(goals)["ok"]
     events = store.read_events(flow.workspace)
-    required = facts.required_stages(flow.workspace, events)
-    needed = last_assessment == "fail" or stage in EXPECTED[goals[0]]
-    assert (stage in required) == needed
-    assert not facts.proof_valid(flow.workspace, events, stage)
-    assert facts.projection(flow.workspace, events)[stage] == "blocked"
+    required = facts.required_tasks(flow.workspace, events)
+    needed = last_assessment == "fail" or task in EXPECTED[goals[0]]
+    assert (task in required) == needed
+    assert not facts.proof_valid(flow.workspace, events, task)
+    assert facts.projection(flow.workspace, events)[task] == "blocked"
     before = (flow.root / "events.jsonl").read_bytes()
     action = flow.decide(closing=True)
     assert (flow.root / "events.jsonl").read_bytes() == before
     if needed:
-        assert action["action"] == "DISPATCH" and action["rule"] == stage
+        assert action["action"] == "DISPATCH" and action["rule"] == task
         assert not kernel.cmd_signoff(flow.workspace, "review", "blocked evidence")[
             "ok"
         ]
@@ -1032,7 +1032,7 @@ def test_historical_assessment_is_not_current_evidence(
         assert action["action"] == "DONE"
         accepted = kernel.cmd_signoff(flow.workspace, "review", "valid selected scope")
         assert accepted["ok"]
-        assert stage not in {row["proof"] for row in accepted["basis"]}
+        assert task not in {row["proof"] for row in accepted["basis"]}
 
 
 @pytest.mark.parametrize(
@@ -1041,7 +1041,7 @@ def test_historical_assessment_is_not_current_evidence(
 )
 def test_new_repair_attribution_survives_a_blocked_recheck(tmp_path, failed, owner):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     flow.configure([failed])
     assessment = kernel.cmd_dispatch(flow.workspace, failed, None)
@@ -1078,9 +1078,9 @@ def test_new_repair_attribution_survives_a_blocked_recheck(tmp_path, failed, own
     "failed,owner",
     [(failed, owner) for failed, owner in REPAIR_CASES if failed != owner],
 )
-def test_recollecting_a_repair_run_resumes_the_failed_stage(tmp_path, failed, owner):
+def test_recollecting_a_repair_run_resumes_the_failed_task(tmp_path, failed, owner):
     flow = Flow(tmp_path / "workspace")
-    flow.configure(STAGES)
+    flow.configure(TASKS)
     flow.drive()
     flow.configure([failed])
     assessment = kernel.cmd_dispatch(flow.workspace, failed, None)
@@ -1105,4 +1105,4 @@ def test_recollecting_a_repair_run_resumes_the_failed_stage(tmp_path, failed, ow
         for e in events
         if e["type"] == "outcome" and e["rule"] == owner and e["run"] == repair["run"]
     ] == ["blocked", "pass"]
-    assert all(facts.proof_valid(flow.workspace, events, stage) for stage in STAGES)
+    assert all(facts.proof_valid(flow.workspace, events, task) for task in TASKS)

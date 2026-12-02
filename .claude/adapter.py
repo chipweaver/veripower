@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REMINDER = (
-    "VeriPower: if you just launched a stage executor, "
+    "VeriPower: if you just launched a task executor, "
     "call `kernel.py decide` now to schedule other ready work."
 )
 

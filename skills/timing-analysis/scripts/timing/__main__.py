@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line operations for the timing stage."""
+"""Command-line operations for the timing task."""
 
 import argparse
 import os
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="timing", description="timing-analysis-stage CLI"
+        prog="timing", description="timing-analysis-task CLI"
     )
     subcommands = parser.add_subparsers(dest="cmd", required=True)
 

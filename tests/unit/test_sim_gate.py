@@ -83,7 +83,7 @@ def test_coverage_rows_are_every_targeted_simulation_row(tmp_path):
 
 
 def test_a_dim_simulation_does_not_measure_is_refused_by_name(tmp_path):
-    # requirements.schema.json promises that a dim a stage does not measure is "refused by
+    # requirements.schema.json promises that a dim a task does not measure is "refused by
     # name there". Filtering coverage_rows on the coverage_ prefix instead dropped such a row
     # before the gate, so the engineer's bound was silently ungated and nothing complained.
     rows = [

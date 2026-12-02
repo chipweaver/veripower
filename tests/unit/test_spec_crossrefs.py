@@ -1,4 +1,4 @@
-"""check-crossrefs: the joins no single author of this stage's artifacts can see.
+"""check-crossrefs: the joins no single author of this task's artifacts can see.
 
 One question, unanswerable by any single author: does what one file wrote agree with the file
 that owns it. Each test asserts on the violation an agent actually reads — where + what — not
@@ -117,7 +117,7 @@ def test_hint_naming_a_row_the_ledger_lacks_is_reported(tmp_path):
     )
 
 
-def test_hint_naming_a_row_another_stage_judges_is_reported(tmp_path):
+def test_hint_naming_a_row_another_task_judges_is_reported(tmp_path):
     # A hint for a row established elsewhere would turn it into a gating check the engineer
     # did not ask for.
     hints = [{**HINTS[0], "requirements": ["R-01"]}]

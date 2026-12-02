@@ -43,7 +43,7 @@ ENVELOPE_SCHEMA_PATH = (
 
 
 def envelope_registry() -> Registry:
-    """Register the shared envelope for event and stage schema references."""
+    """Register the shared envelope for event and task schema references."""
     envelope = Resource.from_contents(
         json.loads(ENVELOPE_SCHEMA_PATH.read_text()),
         default_specification=DRAFT202012,
@@ -98,14 +98,14 @@ def append_event(workspace: str, event: dict, ts: str) -> None:
 
 
 def validate_result(rule_name: str, result: dict) -> str | None:
-    """Return the first stage-schema error, or None for a valid result.
+    """Return the first task-schema error, or None for a valid result.
 
     Schema files are maintained with the plugin; loading errors propagate."""
     skill_name = rules.RULES[rule_name].skill
     schema_path = PLUGIN_ROOT / "skills" / skill_name / "references/result.schema.json"
-    stage_schema = json.loads(schema_path.read_text())
+    task_schema = json.loads(schema_path.read_text())
     validator = jsonschema.Draft202012Validator(
-        stage_schema, registry=envelope_registry()
+        task_schema, registry=envelope_registry()
     )
     errors = sorted(validator.iter_errors(result), key=lambda e: list(e.absolute_path))
     if not errors:
@@ -129,10 +129,10 @@ def is_contained_relative_path(rel: str) -> bool:
 
 
 def resolve_sim_run(root: Path, sim_run) -> str:
-    """Absolute location of a specific past simulation run: <sim-stage>/runs/<N>.
+    """Absolute location of a specific past simulation run: <sim-task>/runs/<N>.
     Dedicated runtime guard (NOT is_contained_relative_path, which rejects absolute paths): N must
     be a positive integer and the resolved runs/<N> must sit directly under the
-    simulation stage's runs/ directory."""
+    simulation task's runs/ directory."""
     try:
         n = int(str(sim_run))
     except ValueError:
@@ -158,7 +158,7 @@ def write_dispatch(
 ) -> None:
     """Write absolute input locations and supplied rework context to dispatch.json.
 
-    Stage inputs name their producer's canonical directory; external inputs name
+    Task inputs name their producer's canonical directory; external inputs name
     their own root. The sim_run parameter selects a historical simulation run.
     Scope, source records and decision reasons are supplied by the kernel."""
     r = rules.RULES[rule]
@@ -204,11 +204,11 @@ def carry_self(root: Path, rule: str, workdir) -> None:
     r = rules.RULES[rule]
     if not r.carry:
         return
-    stage_dir = (root / Path(*rules.RULES[rule].workdir_root)).resolve()
-    if not stage_dir.is_dir():
+    task_dir = (root / Path(*rules.RULES[rule].workdir_root)).resolve()
+    if not task_dir.is_dir():
         return
     dest = Path(workdir).resolve()
-    products = (p for p in stage_dir.iterdir() if p.name not in CARRY_EXCLUDE)
+    products = (p for p in task_dir.iterdir() if p.name not in CARRY_EXCLUDE)
     sources = (
         src
         for p in products
@@ -216,7 +216,7 @@ def carry_self(root: Path, rule: str, workdir) -> None:
     )
     copies = {}
     for src in sources:
-        rel = src.relative_to(stage_dir)
+        rel = src.relative_to(task_dir)
         rel_str = rel.as_posix()
         if not any(fnmatch.fnmatch(rel_str, g) for g in r.carry):
             continue
@@ -300,11 +300,11 @@ def promote(root: Path, rule: str, run_n: int) -> None:
     Run directories retain the source artifacts. Interrupted process termination
     can leave a staging directory; an explicit reap rebuilds the requested view.
     """
-    stage_dir = (root / Path(*rules.RULES[rule].workdir_root)).resolve()
-    run_dir = stage_dir / "runs" / str(run_n)
+    task_dir = (root / Path(*rules.RULES[rule].workdir_root)).resolve()
+    run_dir = task_dir / "runs" / str(run_n)
     rj_src = run_dir / "result.json"
     artifacts = artifact_roots(json.loads(rj_src.read_text()).get("artifacts", []))
-    temporary = Path(tempfile.mkdtemp(prefix=".promote-", dir=stage_dir))
+    temporary = Path(tempfile.mkdtemp(prefix=".promote-", dir=task_dir))
     ready, previous = temporary / "ready", temporary / "previous"
     moved, published = [], []
     try:
@@ -319,19 +319,19 @@ def promote(root: Path, rule: str, run_n: int) -> None:
             else:
                 os.link(src, dst, follow_symlinks=False)
 
-        for entry in list(stage_dir.iterdir()):
+        for entry in list(task_dir.iterdir()):
             if entry.name == "runs" or entry == temporary:
                 continue
             os.rename(entry, previous / entry.name)
             moved.append(entry.name)
         for entry in list(ready.iterdir()):
-            os.rename(entry, stage_dir / entry.name)
+            os.rename(entry, task_dir / entry.name)
             published.append(entry.name)
     except BaseException:
         for name in reversed(published):
-            os.rename(stage_dir / name, ready / name)
+            os.rename(task_dir / name, ready / name)
         for name in reversed(moved):
-            os.rename(previous / name, stage_dir / name)
+            os.rename(previous / name, task_dir / name)
         shutil.rmtree(temporary)
         raise
     shutil.rmtree(temporary)

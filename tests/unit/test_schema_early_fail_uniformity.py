@@ -1,16 +1,16 @@
 """Schema-vs-early-fail uniformity.
 
 Lock the if/then-gated pass-only required fields pattern. Without this,
-a stage shipping unconditional `required: [ppa_actual]` (or similar
+a task shipping unconditional `required: [ppa_actual]` (or similar
 pass-only field) rejects a minimum status=fail result.json, causing
 the kernel to mark the run "invalid" and silently swallow the fail signal.
 
 Anchor: 2026-05-10 review round, 3 same-class fixes in 5 days —
 synthesis 3250876, timing-analysis b0df23d, power-analysis 357a525.
 
-Locked invariant: every stage's schema accepts the smallest valid
-status=fail envelope (envelope-required fields + stage_specific.fail_reason).
-Uniformly: no stage asks for a second field on a failure.
+Locked invariant: every task's schema accepts the smallest valid
+status=fail envelope (envelope-required fields + task_specific.fail_reason).
+Uniformly: no task asks for a second field on a failure.
 """
 
 import pytest
@@ -18,21 +18,21 @@ import pytest
 from framework.scripts import rules, store
 
 
-@pytest.mark.parametrize("stage", rules.FORWARD_PRIORITY)
-def test_schema_validates_minimum_fail_envelope(stage):
-    stage_specific = {"fail_reason": "test fail"}
+@pytest.mark.parametrize("task", rules.FORWARD_PRIORITY)
+def test_schema_validates_minimum_fail_envelope(task):
+    task_specific = {"fail_reason": "test fail"}
 
     result = {
-        "stage": stage,
+        "task": task,
         "module": "M",
         "produced_at": "2026-05-12T00:00:00Z",
         "status": "fail",
         "artifacts": [],
-        "stage_specific": stage_specific,
+        "task_specific": task_specific,
     }
 
-    err = store.validate_result(stage, result)
-    assert err is None, f"stage {stage}: minimum status=fail envelope rejected: {err}"
+    err = store.validate_result(task, result)
+    assert err is None, f"task {task}: minimum status=fail envelope rejected: {err}"
 
 
 # A verdict must name the measurement behind it. The obligation used to be a second array
@@ -45,49 +45,49 @@ VERDICT_WITHOUT_ITS_MEASUREMENT = {
 }
 
 
-def fail_result(stage, stage_specific):
+def fail_result(task, task_specific):
     return {
-        "stage": stage,
+        "task": task,
         "module": "M",
         "produced_at": "2026-06-15T00:00:00Z",
         "status": "fail",
         "artifacts": [],
-        "stage_specific": stage_specific,
+        "task_specific": task_specific,
     }
 
 
-@pytest.mark.parametrize("stage", sorted(VERDICT_WITHOUT_ITS_MEASUREMENT))
-def test_a_verdict_without_its_measurement_is_rejected(stage):
+@pytest.mark.parametrize("task", sorted(VERDICT_WITHOUT_ITS_MEASUREMENT))
+def test_a_verdict_without_its_measurement_is_rejected(task):
     err = store.validate_result(
-        stage,
+        task,
         fail_result(
-            stage,
+            task,
             {
                 "fail_reason": "requirement(s) not met: R-1",
-                "requirements": VERDICT_WITHOUT_ITS_MEASUREMENT[stage],
+                "requirements": VERDICT_WITHOUT_ITS_MEASUREMENT[task],
             },
         ),
     )
     assert err is not None, (
-        f"stage {stage}: a verdict was accepted without naming what it measured"
+        f"task {task}: a verdict was accepted without naming what it measured"
     )
 
     # The same verdict, naming what it measured, validates.
     named = [
         {**v, "measured": "area.rpt Total cell area"}
-        for v in VERDICT_WITHOUT_ITS_MEASUREMENT[stage]
+        for v in VERDICT_WITHOUT_ITS_MEASUREMENT[task]
     ]
     err = store.validate_result(
-        stage,
+        task,
         fail_result(
-            stage, {"fail_reason": "requirement(s) not met: R-1", "requirements": named}
+            task, {"fail_reason": "requirement(s) not met: R-1", "requirements": named}
         ),
     )
-    assert err is None, f"stage {stage}: a named verdict rejected: {err}"
+    assert err is None, f"task {task}: a named verdict rejected: {err}"
 
     # And an early fail, which carries neither because no gate ran, stays valid.
     err = store.validate_result(
-        stage,
-        fail_result(stage, {"fail_reason": "no license"}),
+        task,
+        fail_result(task, {"fail_reason": "no license"}),
     )
-    assert err is None, f"stage {stage}: early fail rejected: {err}"
+    assert err is None, f"task {task}: early fail rejected: {err}"

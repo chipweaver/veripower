@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line operations for the lintcdc stage."""
+"""Command-line operations for the lintcdc task."""
 
 import argparse
 import os
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="lintcdc", description="lint-cdc-stage CLI")
+    parser = argparse.ArgumentParser(prog="lintcdc", description="lint-cdc-task CLI")
     subcommands = parser.add_subparsers(dest="cmd", required=True)
 
     command_parser = subcommands.add_parser(

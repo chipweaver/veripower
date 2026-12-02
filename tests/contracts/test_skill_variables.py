@@ -8,8 +8,8 @@ Rules:
   - SKILL.md must not hardcode `asic/<M>` / `asic/<module>` / `runs/<N>`
     paths; always use `{workdir}` and the other context variables.
   - Variables injected by the dispatcher template
-    (`stage-subagent.md.tpl`) must be a superset of the canonical 2;
-    template-only extras (`{stage}` / `{skill}`) must not appear in any
+    (`task-subagent.md.tpl`) must be a superset of the canonical 2;
+    template-only extras (`{task}` / `{skill}`) must not appear in any
     SKILL.md.
 """
 
@@ -62,7 +62,7 @@ def test_skill_variables(skill_name):
 
 def test_dispatcher_template_canonical_superset():
     """Variables injected by the dispatcher template must be a superset of the canonical 4."""
-    tpl = PLUGIN_ROOT / "framework" / "references" / "prompts" / "stage-subagent.md.tpl"
+    tpl = PLUGIN_ROOT / "framework" / "references" / "prompts" / "task-subagent.md.tpl"
     text = tpl.read_text(encoding="utf-8")
     placeholders = set(PLACEHOLDER_PATTERN.findall(text))
     missing_canonical = CANONICAL_VARS - placeholders

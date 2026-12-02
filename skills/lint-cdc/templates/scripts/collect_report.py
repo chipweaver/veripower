@@ -94,7 +94,7 @@ def normalize_severity(token: str) -> str | None:
     and run() fails loud rather than guessing.
 
     `Syntax` carries none of those substrings and is what SpyGlass puts on an STX_*
-    row — RTL that would not parse, which is the one finding this stage most needs to
+    row — RTL that would not parse, which is the one finding this task most needs to
     render and was the one it refused, calling the report unparseable when the report
     was fine and the design was not. SpyGlass registers it FATAL
     (`spyRegisterSeverity(..., "Syntax", "FATAL", ...)`), so it gates like an error.
@@ -364,8 +364,8 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    # Same-stage self-location: this script is deployed INTO the run's own workdir and
-    # locates its OWN root, never another stage's.
+    # Same-task self-location: this script is deployed INTO the run's own workdir and
+    # locates its OWN root, never another task's.
     root = Path(__file__).resolve().parent.parent  # runs/<N>/ (scripts/ -> runs/<N>/)
     return run(argv[1], root)
 

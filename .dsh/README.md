@@ -63,7 +63,7 @@ Profiles with hot reload enabled apply watched configuration changes while
 running. Follow the host's restart prompt; restart profiles without hot reload
 after changes.
 
-Collect active stage runs before uninstalling. Removal can delete the CLI files
+Collect active task runs before uninstalling. Removal can delete the CLI files
 that an executor or its parent still needs. Restore the bundle and resume the
 session before collecting work interrupted by removal.
 
