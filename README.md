@@ -11,6 +11,12 @@
 
 ---
 
+
+
+https://github.com/user-attachments/assets/525f15ce-0342-4168-9f14-da2cd57a3921
+
+
+
 VeriPower helps coding agents **develop chip front-end designs from original
 requirements through implementation, verification and power, performance and
 area (PPA) evaluation**. Its goal is a complete delivery in which the implementation
