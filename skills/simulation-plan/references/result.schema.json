@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/skills/simulation-plan/result.schema.json",
+  "title": "simulation-plan result.json contract",
+  "description": "Complete contract for <module>/Verification/simulation-plan/result.json. No verdict derived from the plan-adequacy review reaches this envelope: it is prose under plan-review/, promoted as-is.",
+  "allOf": [
+    {"$ref": "https://veripower.local/schemas/envelope.schema.json"},
+    {
+      "properties": {
+        "task": {"const": "simulation-plan"},
+        "task_specific": {
+          "type": "object",
+          "properties": {
+            "fix_owner": {"type": "string", "description": "Repair task supported by the evidence: this task or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."},
+            "fail_reason":          {"type": "string",  "minLength": 1}
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": ["task_specific"]
+    },
+    {
+      "if":   {"properties": {"status": {"const": "fail"}}, "required": ["status"]},
+      "then": {"properties": {"task_specific": {"required": ["fail_reason"]}}}
+    }
+  ]
+}

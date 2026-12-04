@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/skills/simulation-plan/sequences.schema.json",
+  "title": "sequences.json contract",
+  "description": "Functional sequence roster consumed by simulation. Power experiments are authored independently by power-analysis.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "name",
+      "agent"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "agent": {
+        "description": "The agents[].name this functional sequence drives.",
+        "type": "string",
+        "minLength": 1
+      },
+      "desc": {
+        "description": "One line on what the sequence drives, rendered into the generated seq class's header comment by simulation's scaffold renderer.",
+        "type": "string"
+      }
+    }
+  }
+}

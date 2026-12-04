@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "requirements.json — source-grounded obligations and their judgment responsibilities",
+  "description": "Accounts for the delivered intent and its material context. Entries retain source wording and explicit responsibility; repeated statements can share an obligation. Readers consult the original sources to resolve meaning.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "verbatim",
+      "judge"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Unique in this file and stable for an unchanged obligation. Design and verification artifacts reference it; update affected references when entries are revised."
+      },
+      "verbatim": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Quoted source wording with the labels and context needed to preserve meaning. Interpretations and decisions belong in note rather than being presented as user wording."
+      },
+      "judge": {
+        "type": "string",
+        "enum": [
+          "specification",
+          "simulation-plan",
+          "rtl-design",
+          "lint-cdc",
+          "synthesis",
+          "timing-analysis",
+          "simulation",
+          "power-analysis",
+          "human",
+          "outside",
+          "none",
+          "unassignable"
+        ],
+        "description": "Who establishes this entry: a task, a decision under the actual authorization (human), or an explicit responsibility outside this workflow (outside). none records context without a separate verification obligation. unassignable records unresolved treatment or necessary basis, explained in note, and prevents successful specification closure. Lack of an automatic parser does not by itself put an obligation outside; tasks can judge other evidence."
+      },
+      "target": {
+        "type": "object",
+        "required": [
+          "dim",
+          "op",
+          "value"
+        ],
+        "additionalProperties": false,
+        "description": "A numerical bound in a dimension and unit supported by the judging task. The computed verdict covers that quantity and measurement scope only; other independent obligations require their own judgment. Non-target obligations are judged from evidence by the responsible reader.",
+        "properties": {
+          "dim": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Measurement dimension supported by the selected task; that task validates and interprets it."
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "<",
+              "<=",
+              ">",
+              ">="
+            ],
+            "description": "The engineer's comparison, transcribed: actual op value must hold."
+          },
+          "value": {
+            "type": "number"
+          },
+          "scenario": {
+            "type": "string",
+            "minLength": 1,
+            "description": "power_mw only: present when the engineer's bound names a power scenario."
+          }
+        }
+      },
+      "note": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Entry scope, source references, interpretation, decision and authorization basis, or the concrete unresolved issue. A note does not add obligations to an automatic numerical verdict."
+      }
+    },
+    "if": {
+      "required": [
+        "judge"
+      ],
+      "properties": {
+        "judge": {
+          "const": "unassignable"
+        }
+      }
+    },
+    "then": {
+      "required": [
+        "note"
+      ]
+    }
+  }
+}

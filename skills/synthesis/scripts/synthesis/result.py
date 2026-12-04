@@ -1,0 +1,272 @@
+"""Read area and precise setup timing, check QOR consistency and judge requirements.
+
+The native timing report supplies signed slack; QOR's rounded summary supplies
+violation information, not a replacement measurement. Invalid or missing reports
+produce no numerical verdict.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import math
+import operator
+import re
+import sys
+from pathlib import Path
+
+from synthesis import requirements
+
+# ── Anchors (grounded, DC L-2016.03-SP1) ─────────────────────────────────────
+# area.rpt: "Total cell area:                 65018.219263" (NOT "Total area: undefined").
+AREA_RE = re.compile(r"^\s*Total cell area\s*:\s*([0-9.]+)", re.M)
+NUMBER_PATTERN = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+SLACK_RE = re.compile(
+    r"^\s*slack\s*\((MET|VIOLATED)[^)]*\)\s*(" + NUMBER_PATTERN + r")\s*$", re.M
+)
+TIME_UNIT_RE = re.compile(
+    r"^\s*Time_unit\s*:\s*(" + NUMBER_PATTERN + r")\s+Second\b", re.M
+)
+# qor.rpt design summary (setup): "Design  WNS: 0.00  TNS: 0.00  Number of Violating Paths: 0".
+# The hold line is "Design (Hold)  WNS: ..." — `Design\s+WNS:` matches the setup line only.
+SETUP_VIOLATIONS_RE = re.compile(
+    r"Design\s+WNS:\s*"
+    + NUMBER_PATTERN
+    + r"\s+TNS:\s*"
+    + NUMBER_PATTERN
+    + r"\s+Number of Violating Paths:\s*(\d+)",
+    re.I,
+)
+
+
+def parse_worst_slack_ns(text: str) -> float | None:
+    """Minimum signed slack in the native setup timing report."""
+    unit = TIME_UNIT_RE.search(text)
+    if unit is None:
+        return None
+    ns_per_unit = float(unit.group(1)) / 1e-9
+    if not math.isfinite(ns_per_unit) or ns_per_unit <= 0:
+        return None
+    values = []
+    for marker, token in SLACK_RE.findall(text):
+        value = float(token)
+        if (
+            not math.isfinite(value)
+            or (marker == "MET" and value < 0)
+            or (marker == "VIOLATED" and value >= 0)
+        ):
+            return None
+        values.append(value * ns_per_unit)
+    return min(values) if values else None
+
+
+def run(reports_dir, target_rows) -> tuple[int, dict | None]:
+    """Parse + judge every row with a target. Returns (rc, payload); payload is None on any
+    non-zero rc."""
+    reports_dir = Path(reports_dir)
+
+    area_rpt = reports_dir / "area.rpt"
+    qor_rpt = reports_dir / "qor.rpt"
+    timing_rpt = reports_dir / "timing_setup.rpt"
+    for rpt in (area_rpt, qor_rpt, timing_rpt):
+        if not rpt.is_file():
+            print(
+                f"[synthesis finalize] FAIL=missing required report not found: {rpt}",
+                file=sys.stderr,
+            )
+            return 1, None
+
+    area_match = AREA_RE.search(area_rpt.read_text(errors="replace"))
+    area = float(area_match.group(1)) if area_match else None
+    if area is None:
+        print(
+            f"[synthesis finalize] FAIL=unparseable no 'Total cell area' line in {area_rpt}",
+            file=sys.stderr,
+        )
+        return 3, None
+
+    worst = parse_worst_slack_ns(timing_rpt.read_text(errors="replace"))
+    if worst is None:
+        print(
+            f"[synthesis finalize] FAIL=unparseable no usable precise setup slack or time unit in {timing_rpt}",
+            file=sys.stderr,
+        )
+        return 3, None
+    setup_match = SETUP_VIOLATIONS_RE.search(qor_rpt.read_text(errors="replace"))
+    violations = int(setup_match.group(1)) if setup_match else None
+    if violations is None:
+        print(
+            f"[synthesis finalize] FAIL=unparseable no setup summary in {qor_rpt}",
+            file=sys.stderr,
+        )
+        return 3, None
+    if (worst < 0) != (violations > 0):
+        print(
+            f"[synthesis finalize] FAIL=unparseable setup slack {worst} contradicts "
+            f"QOR's {violations} violating paths: {qor_rpt}",
+            file=sys.stderr,
+        )
+        return 3, None
+
+    # The measurements this task can make, each carrying the sentence that says what it is.
+    # A verdict is built from one of these, so a dim with no measurement behind it is a named
+    # refusal rather than a KeyError, and the verdict travels with what it measured.
+    measurements = [
+        {"dim": "area_um2", "value": area, "source": "area.rpt Total cell area"},
+        {
+            "dim": "timing_slack_ns",
+            "value": worst,
+            "source": "timing_setup.rpt minimum reported setup slack (ns)",
+        },
+    ]
+    by_dim = {m["dim"]: m for m in measurements}
+
+    # Judge — one entry per targeted row, compared with the engineer's own operator.
+    judged = []
+    for r in target_rows:
+        dim = r["target"]["dim"]
+        m = by_dim.get(dim)
+        if m is None:
+            raise ValueError(
+                f"{r['id']} is judged by synthesis with target dim {dim!r}, which this task "
+                f"does not measure (it measures {sorted(by_dim)}) — the row names the wrong "
+                f"judge, or the dim is wrong"
+            )
+        judged.append(
+            {
+                "id": r["id"],
+                "met": COMPARISONS[r["target"]["op"]](m["value"], r["target"]["value"]),
+                "actual": m["value"],
+                "measured": m["source"],
+            }
+        )
+
+    payload = {
+        # What this run read, returned to the caller; the envelope carries only the verdicts,
+        # each naming the measurement it came from.
+        "measurements": measurements,
+        "requirements": judged,
+    }
+    return 0, payload
+
+
+# ── finalize: assemble the result.json ───────────────────────────────────────
+TASK = "synthesis"
+COMPARISONS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+FAIL_REASON = {
+    "missing": "synthesis report missing",
+    "unparseable": "synthesis report unparseable",
+}
+
+
+def missing_netlist(workdir: Path) -> list[str]:
+    """A synthesis delivers one nonempty netlist with its matching SDC and SDF."""
+    netlists = list(workdir.glob("out/*_syn.v"))
+    if len(netlists) != 1:
+        return ["exactly one out/*_syn.v"]
+    return [
+        str(p.relative_to(workdir))
+        for p in (netlists[0].with_suffix(ext) for ext in (".v", ".sdc", ".sdf"))
+        if not p.is_file() or not p.stat().st_size
+    ]
+
+
+VERSION_RE = re.compile(r"^\s*Version:\s*(\S+)", re.M)
+
+
+def enumerate_artifacts(workdir) -> list[dict]:
+    """Publish setup, authored helpers and completed products; omit private scratch."""
+    workdir = Path(workdir)
+    excluded = {
+        "result.json",
+        "result.json.tmp",
+        "dispatch.json",
+        "runs",
+        ".pending",
+        "work",
+    }
+    return [
+        {"path": p.name} for p in sorted(workdir.iterdir()) if p.name not in excluded
+    ]
+
+
+def finalize(workdir, rows, declared, fix_owner=None, fail_reason=None) -> int:
+    """Assess the task and write its result. Input or I/O errors leave no current result."""
+    (Path(workdir) / "result.json").unlink(missing_ok=True)
+    if fail_reason is not None:
+        if not fail_reason.strip():
+            print(
+                "[synthesis finalize] BLOCKED: --fail-reason must be a non-empty one-line cause",
+                file=sys.stderr,
+            )
+            return 2
+
+    def _write_result(*, status, task_specific, artifacts):
+        result = {
+            "task": TASK,
+            "produced_at": datetime.datetime.now(datetime.timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            ),
+            "status": status,
+            "artifacts": artifacts,
+            "task_specific": task_specific,
+        }
+        result_path = Path(workdir) / "result.json"
+        temporary_path = result_path.with_suffix(".json.tmp")
+        temporary_path.write_text(json.dumps(result, indent=2) + "\n")
+        temporary_path.replace(result_path)
+        print(f"[synthesis finalize] Written: {result_path} (status={status})")
+        return 0
+
+    try:
+        workdir = Path(workdir)
+        reports = workdir / "reports"
+        if fail_reason is not None:
+            task_specific = {"fail_reason": fail_reason}
+            if fix_owner:
+                task_specific["fix_owner"] = fix_owner
+            return _write_result(
+                status="fail",
+                task_specific=task_specific,
+                artifacts=enumerate_artifacts(workdir),
+            )
+        exit_code, actual = run(reports, [r for r in rows if "target" in r])
+        if exit_code != 0:
+            token = "missing" if exit_code == 1 else "unparseable"
+            task_specific = {"fail_reason": FAIL_REASON[token]}
+            if fix_owner:
+                task_specific["fix_owner"] = fix_owner
+            return _write_result(
+                status="fail",
+                task_specific=task_specific,
+                artifacts=enumerate_artifacts(workdir),
+            )
+        judged = requirements.merge(rows, actual["requirements"], declared)
+        unmet = [entry["id"] for entry in judged if not entry["met"]]
+        status = "fail" if unmet else "pass"
+        area_text = (reports / "area.rpt").read_text(errors="replace")
+        version_match = VERSION_RE.search(area_text)
+        tool = (
+            f"Design Compiler {version_match.group(1)}"
+            if version_match
+            else "Design Compiler unknown"
+        )
+        task_specific = {"tool": tool, "requirements": judged}
+        missing = missing_netlist(workdir)
+        if missing:
+            status = "fail"
+            task_specific["fail_reason"] = (
+                f"netlist incomplete: required {', '.join(missing)}"
+            )
+        elif status == "fail":
+            task_specific["fail_reason"] = f"requirement(s) not met: {', '.join(unmet)}"
+        if status == "fail" and fix_owner:
+            task_specific["fix_owner"] = fix_owner
+        return _write_result(
+            status=status,
+            task_specific=task_specific,
+            artifacts=enumerate_artifacts(workdir),
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[synthesis finalize] BLOCKED: {exc}", file=sys.stderr)
+        return 2

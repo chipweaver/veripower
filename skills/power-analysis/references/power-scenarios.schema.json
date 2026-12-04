@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/skills/power-analysis/power-scenarios.schema.json",
+  "title": "power-scenarios.json contract",
+  "description": "Power-analysis owns these scenario identifiers, experiments and measurements. Measurement meaning belongs in analysis.md.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": [
+      "id"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+        "description": "Stable scenario identifier used in activity and report filenames."
+      }
+    }
+  },
+  "uniqueItems": true
+}

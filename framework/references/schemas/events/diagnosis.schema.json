@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/schemas/events/diagnosis.schema.json",
+  "type": "object",
+  "required": ["ts", "type", "id", "subject", "source"],
+  "additionalProperties": true,
+  "properties": {
+    "ts": {"type": "string"},
+    "type": {"const": "diagnosis"},
+    "id": {"type": "string"},
+    "subject": {"type": "object", "required": ["proof", "outcome_run"], "properties": {
+      "proof": {"type": "string"}, "outcome_run": {"type": "integer", "minimum": 1}
+    }},
+    "attribution": {"type": "string", "description": "Root-cause task when established; omitted when attribution is unresolved."},
+    "fix_owner": {"type": "string", "description": "Repair target: the failed task itself or one of its transitive input producers. Absent when the repair owner is unresolved."},
+    "source": {"type": "string", "enum": ["triage", "decision"]},
+    "provenance": {"type": "string", "description": "Decision maker and authorization basis; required when source=decision"},
+    "reason": {"type": "string", "pattern": ".*\\S.*", "description": "Reasoning behind the attribution, forwarded to the repair dispatch when recorded. Required for source=decision; generated triage findings refer to their analysis result."},
+    "supersedes": {"type": "string"}
+  }
+}

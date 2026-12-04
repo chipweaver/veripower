@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/skills/synthesis/result.schema.json",
+  "title": "synthesis result.json contract",
+  "description": "Complete contract for <module>/Design/synthesis/result.json. On status=pass, task_specific.requirements[] one verdict per requirements.json row synthesis judges. On status=fail, task_specific.fail_reason is required (if/then below): the one-line cause, which on a run that produced nothing gradeable is all there is. A verdict carries the measurement behind it in its own `measured`, so nothing else has to travel beside it.",
+  "allOf": [
+    {
+      "$ref": "https://veripower.local/schemas/envelope.schema.json"
+    },
+    {
+      "properties": {
+        "task": {
+          "const": "synthesis"
+        },
+        "task_specific": {
+          "type": "object",
+          "properties": {
+            "fix_owner": {
+              "type": "string",
+              "description": "Repair task supported by the evidence: this task or a transitive input producer, checked by the scheduler. Omit when attribution is unresolved."
+            },
+            "fail_reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "requirements": {
+              "type": "array",
+              "description": "One verdict per requirement assigned to this task. Supported numerical targets are computed from reports; other judgments are supplied through finalize --requirements.",
+              "items": {
+                "$ref": "https://veripower.local/schemas/envelope.schema.json#/$defs/requirement_verdict"
+              }
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "task_specific"
+      ]
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "pass"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "task_specific": {
+            "required": [
+              "requirements"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "fail"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "task_specific": {
+            "required": [
+              "fail_reason"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/skills/rtl-design/rtl-files.schema.json",
+  "title": "rtl-files.json \u2014 integrated compilation inputs",
+  "description": "The task owner lists RTL sources in global dependency order, with include search paths and simulation-only DPI sources. Paths are relative to the RTL task root. Task delegation does not determine compilation order.",
+  "type": "object",
+  "required": [
+    "files"
+  ],
+  "properties": {
+    "files": {
+      "description": "RTL sources under src/, in the order each tool must read them. The whole src/ tree is delivered; headers reached through includes need no separate entry.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^src/"
+      }
+    },
+    "incdirs": {
+      "description": "Include search directories, relative to the RTL task root, in search order.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "sim_only": {
+      "description": "Simulation-only C/C++ DPI sources under src/. Linked by the simulator; not passed to synthesis or lint.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^src/"
+      }
+    }
+  },
+  "additionalProperties": false
+}

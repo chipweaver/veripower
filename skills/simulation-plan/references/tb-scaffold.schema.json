@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veripower.local/skills/simulation-plan/tb-scaffold.schema.json",
+  "title": "Functional testbench plan",
+  "description": "Functional testbench plan. Simulation derives ports and clocks from specification; sequences live in their own sidecar. check-scaffold validates structure, references and check coverage.",
+  "type": "object",
+  "required": [
+    "module",
+    "top",
+    "agents",
+    "tests",
+    "rm",
+    "scoreboard",
+    "testpoints"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "module": {
+      "type": "string"
+    },
+    "top": {
+      "type": "string"
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "mode",
+          "interface_groups"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "mode": {
+            "description": "`active` when this agent drives stimulus or protocol responses; `passive` when it only observes.",
+            "enum": [
+              "active",
+              "passive"
+            ]
+          },
+          "interface_groups": {
+            "description": "top-io.json `interface_group` names. Ports sharing a group become one virtual interface and this one agent.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "test_id",
+          "suites"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "test_id": {
+            "description": "Stable per-test identifier; the regression log keys results by it.",
+            "type": "string",
+            "minLength": 1
+          },
+          "suites": {
+            "description": "Which suites run this test — `[\"smoke\", \"regress\"]` or `[\"regress\"]`. YOUR judgment as the plan author, not a script's: `make smoke` is the fast pre-check, `make regress` runs everything. A smoke test is one whose failure means the design is broken badly enough that running the rest is pointless — the datapath itself, or the register path every other test loads its stimulus through. Pick them by that, not by position in the list; most modules need two or three.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "smoke",
+                "regress"
+              ]
+            }
+          },
+          "seqs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "rm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "inports": {
+          "description": "The agents[].name values whose monitor streams feed the RM — one analysis_imp port each. YOUR judgment: which agents feed the reference model. Name the AGENT, not its transaction type: simulation's renderer builds the type as <module>_<agent>_txn where it needs one, so a name written here in txn form would have to be un-wrapped and re-wrapped to reach the same string. The gate only checks the names resolve.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "scoreboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "observer": {
+          "description": "The ONE agents[].name whose monitor stream the scoreboard compares against the RM. Omitted only when a single agent is declared; with more than one, omitting it is ambiguous and the gate rejects it.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "testpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "intent",
+          "covers",
+          "seqs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intent": {
+            "description": "The behavior and conditions this testpoint exercises. Its covered check hints describe how expected results are judged.",
+            "type": "string",
+            "minLength": 1
+          },
+          "covers": {
+            "description": "Check-hint IDs verified by this testpoint. Several testpoints may cover one hint and one testpoint may cover several hints; an explicit empty array claims no authored check.",
+            "type": "array"
+          },
+          "seqs": {
+            "description": "Sequence names supplying stimulus for this testpoint; tests[].seqs selects what each testcase actually runs.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "skipped_checks": {
+      "description": "Every check_hints[] check_id no testpoint covers, each with why. The coverage-matrix gate accepts a check_id only as covered or skipped, so this is where a check that has no runtime testpoint is accounted for.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check_id",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "check_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why no testpoint verifies it, e.g. \"static lint gate, no runtime testpoint\"."
+          }
+        }
+      }
+    }
+  }
+}
