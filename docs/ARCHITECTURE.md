@@ -76,12 +76,25 @@ The engine uses three kinds of relationship:
 | Engineering prerequisites | Include checks whose conclusions must be valid before work starts |
 | Conditional ordering | Sequence related tasks when both need work |
 
-For example, synthesis requires a valid lint/CDC conclusion as an engineering
-prerequisite, alongside its specification and RTL inputs. The engine expands
-producers and engineering prerequisites from the goals, merging common work.
-It also accounts for work already undertaken in the current delivery, unresolved
-failures and published artifact changes. Conclusion-producing tasks wait for
-available inputs and valid producer and prerequisite conclusions before dispatch.
+The graph shows artifact inputs, engineering prerequisites and conditional
+ordering between tasks:
+
+<p align="center">
+  <img src="../assets/veripower-task-relations.png" alt="Artifact dependencies, engineering prerequisites and conditional ordering between tasks" width="640" />
+  <br>
+  <sub>Task relationships · Thin solid arrows: artifact inputs; thick solid arrows: engineering prerequisites; dashed arrows: conditional ordering.</sub>
+</p>
+
+[View full size](../assets/veripower-task-relations.png)
+
+The engine follows artifact inputs and engineering prerequisites to include the
+required work for the selected goals, merging shared tasks. Conditional ordering
+only sequences the relevant work.
+
+Scheduling also accounts for work already undertaken in the current delivery,
+unresolved failures and published artifact changes. Conclusion-producing tasks
+wait for available inputs and valid producer and prerequisite conclusions before
+dispatch; existing valid conclusions can be reused.
 
 ## Execution and coordinated revision
 

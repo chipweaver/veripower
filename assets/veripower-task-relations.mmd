@@ -1,0 +1,32 @@
+---
+config:
+  theme: base
+  fontFamily: 'Calibri, Carlito, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Calibri, Carlito, Arial, sans-serif'
+    fontSize: '20px'
+    lineColor: '#000000'
+    edgeLabelBackground: '#ffffff'
+---
+flowchart TB
+    spec["specification"]
+    plan["simulation-plan"]
+    rtl["rtl-design"]
+    lint["lint-cdc"]
+    synth["synthesis"]
+    timing["timing-analysis"]
+    sim["simulation"]
+    power["power-analysis"]
+    triage["simulation-triage"]
+
+    spec --> plan & rtl & lint & synth & timing & sim & power & triage
+    plan --> sim & triage
+    rtl --> lint & synth & sim & triage
+    synth --> timing & power
+    sim --> power & triage
+    lint ==>|Valid conclusion| synth
+    timing -.->|When both need work| power
+
+    classDef default fill:#EDF3FA,stroke:#2563A6,color:#000000,stroke-width:1.5px,rx:4px,ry:4px
+    linkStyle default stroke:#000000,color:#000000
+    linkStyle 19 stroke:#858D95,color:#000000
