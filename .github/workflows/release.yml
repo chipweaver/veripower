@@ -37,7 +37,7 @@ jobs:
         run: |
           python -m pytest -q tests/unit/ tests/contracts/
           pre-commit run --all-files
-          python release/build.py build --ref HEAD --output "$RUNNER_TEMP/distributions"
+          python scripts/build.py build --ref HEAD --output "$RUNNER_TEMP/distributions"
           claude plugin validate "$RUNNER_TEMP/distributions/git" --strict
       - name: Check native runtimes against generated distributions
         env:
@@ -52,7 +52,7 @@ jobs:
       - name: Publish the verified artifacts and verify public pointers
         run: |
           gh auth setup-git
-          python release/publish.py "$RUNNER_TEMP/distributions"
+          python scripts/publish.py "$RUNNER_TEMP/distributions"
       - name: Verify public installation entry points
         env:
           VERIPOWER_INSTALL_TESTS: "1"

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from release import build as builder
+from scripts import build as builder
 
 ROOT = Path(__file__).resolve().parents[1]
 

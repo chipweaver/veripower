@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - run: python release/build.py build --ref HEAD --output "$RUNNER_TEMP/distributions"
+      - run: python scripts/build.py build --ref HEAD --output "$RUNNER_TEMP/distributions"
 
   test:
     runs-on: ubuntu-latest

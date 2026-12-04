@@ -20,12 +20,12 @@ Update versions according to [versioning](../CONTRIBUTING.md#versioning), then
 commit the inputs and select that commit:
 
 ```bash
-python release/build.py build --ref <source-commit> --output /tmp/veripower-distributions
-python release/build.py verify /tmp/veripower-distributions
+python scripts/build.py build --ref <source-commit> --output /tmp/veripower-distributions
+python scripts/build.py verify /tmp/veripower-distributions
 ```
 
 Use a new output directory. The builder reads a detached Git worktree and creates
-`git/`, `npm/`, two archives and `manifest.json`. [files.json](../release/files.json)
+`git/`, `npm/`, two archives and `manifest.json`. [files.json](../scripts/files.json)
 is the sole runtime file list. It includes complete skills and framework resources,
 then adds each channel's adapters. The source npm package is private; the builder
 generates the publishable package and its explicit `files` list. Users do not build
@@ -59,7 +59,7 @@ After completing the build and validation above, check out the recorded source
 commit and run the publisher against the validated output:
 
 ```bash
-npm_config_browser=false python release/publish.py /tmp/veripower-distributions
+npm_config_browser=false python scripts/publish.py /tmp/veripower-distributions
 ```
 
 Complete any authentication URL in your browser. `browser=false` prints the URL
@@ -99,10 +99,11 @@ pointing to it. Ordinary pushes do not publish.
 
 ## Retry a partial release
 
-The publisher verifies npm's downloaded tarball before advancing Git refs. The
-Git branch and plugin tag update together. Git and npm are separate transactions,
-so retry a partial release with the same source and artifacts. Matching versions
-and assets are reused; content conflicts and query failures stop publication.
+After npm accepts a publish, the publisher waits for the version to become
+available after npm's scan, then verifies the downloaded tarball before advancing
+Git refs. The Git branch and plugin tag update together. Git and npm are separate
+transactions, so retry a partial release with the same source and artifacts.
+Matching versions and assets are reused; content conflicts and query failures stop publication.
 Keep version refs immutable and stable pointers moving forward. Re-running the
 same workflow run retains its original event SHA.
 

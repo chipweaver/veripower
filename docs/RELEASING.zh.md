@@ -18,12 +18,12 @@ VeriPower 从同一源码提交和版本生成两类产物：
 按[版本规范](../CONTRIBUTING.md#versioning)更新版本、提交发布输入，选定该提交：
 
 ```bash
-python release/build.py build --ref <source-commit> --output /tmp/veripower-distributions
-python release/build.py verify /tmp/veripower-distributions
+python scripts/build.py build --ref <source-commit> --output /tmp/veripower-distributions
+python scripts/build.py verify /tmp/veripower-distributions
 ```
 
 使用尚不存在的输出目录。生成器通过临时 detached Git worktree 读取源码，创建
-`git/`、`npm/`、两个归档和 `manifest.json`。[files.json](../release/files.json)
+`git/`、`npm/`、两个归档和 `manifest.json`。[files.json](../scripts/files.json)
 是唯一运行文件清单，包含完整技能与框架资源，再按渠道加入适配器。
 源码 npm 包为 private；生成器创建可发布包及其明确的 `files` 列表，用户安装时无需构建。
 Python 运行依赖放在 `requirements.txt`，仓库测试与 lint 依赖放在 `requirements-dev.txt`。
@@ -50,7 +50,7 @@ DSH CLI 0.2.2-rc.5 与 pnpm 11.21.0，以及 OpenCode 2.4.4。调整时记录实
 完成上述生成与验证后，将 checkout 切换到记录的源码提交，再对已验证输出执行：
 
 ```bash
-npm_config_browser=false python release/publish.py /tmp/veripower-distributions
+npm_config_browser=false python scripts/publish.py /tmp/veripower-distributions
 ```
 
 在浏览器中完成命令给出的认证链接。`browser=false` 输出链接，不在发布机器上启动浏览器。
@@ -85,7 +85,8 @@ npm 来源证明使用同一提交。要发布某个确定的已审阅提交，�
 
 ## 重跑未完成的发布
 
-发布器先核对从 npm 下载的 tarball，再推进 Git 引用；Git 分支和插件标签一起更新。
+npm 接受发布后，发布器等待扫描完成、版本可用，再核对下载的 tarball 并推进 Git 引用；
+Git 分支和插件标签一起更新。
 Git 与 npm 分属两次事务，部分失败后用相同源码和产物重跑。已存在且一致的版本和
 归档会被复用，内容冲突或查询失败则中止。版本引用保持不变，稳定发布指针向前推进。
 重跑同一次 workflow run 会沿用原始事件 SHA。

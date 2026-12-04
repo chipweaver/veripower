@@ -92,7 +92,12 @@ Shared fixtures build current tracked files into both distributions. Set
 tests use those archives and trees, with skill expectations derived from the
 packaged directories.
 
-Before publication, DSH and OpenCode install real tarballs from a local npm protocol
+Before publication, Claude Code and Codex install from a local Git server with
+the full source on its default branch and the generated payload on `release`.
+This exercises branch selection and actual marketplace upgrades. Payload checks
+separate host-owned Git and install metadata from the published files.
+
+DSH and OpenCode install real tarballs from a local npm protocol
 endpoint. Their lifecycle checks advertise later patch and version-range-breaking
 releases and verify the installed version and payload. DSH gets a fresh test
 metadata cache between simulated releases; its profile stays installed. All four

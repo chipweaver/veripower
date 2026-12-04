@@ -114,4 +114,4 @@ extending a project.
 }
 ```
 
-Version: v0.2.12 · [MIT License](LICENSE) · [Issues](https://github.com/chipweaver/veripower/issues)
+Version: v0.2.13 · [MIT License](LICENSE) · [Issues](https://github.com/chipweaver/veripower/issues)

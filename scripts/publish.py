@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
@@ -49,10 +50,13 @@ def check_registry(manifest, published):
 def publish_npm(output, manifest):
     version = manifest["version"]
     latest = registry_version("latest")
-    if latest and tuple(map(int, latest["version"].split("."))) > tuple(
-        map(int, version.split("."))
-    ):
-        raise ValueError("Refusing to move npm latest to an older version")
+    if latest:
+        # A prerelease cannot outrank our stable target when their numeric cores match.
+        latest_core = latest["version"].split("-", 1)[0].split("+", 1)[0]
+        if tuple(map(int, latest_core.split("."))) > tuple(
+            map(int, version.split("."))
+        ):
+            raise ValueError("Refusing to move npm latest to an older version")
     published = registry_version(version)
     if published is None:
         artifact = output / manifest["artifacts"]["npm"]["filename"]
@@ -71,10 +75,10 @@ def publish_npm(output, manifest):
             check=True,
         )
         published = registry_version(version)
-        if published is None:
-            raise RuntimeError(
-                "Published version is not yet readable; rerun after registry propagation"
-            )
+        while published is None:
+            print(f"Waiting for npm to make {version} available...", flush=True)
+            time.sleep(30)
+            published = registry_version(version)
     check_registry(manifest, published)
     latest = registry_version("latest")
     if latest is None or latest["version"] != version:

@@ -168,7 +168,7 @@ def archive_inventory(archive, prefix=""):
 
 def build_snapshot(source, output, commit, epoch):
     version = version_at(source)
-    files = read_json(source / "release/files.json")
+    files = read_json(source / "scripts/files.json")
     output.mkdir(parents=True, exist_ok=False)
     metadata = {"package": PACKAGE, "version": version, "source_commit": commit}
     manifest = {**metadata, "artifacts": {}, "files": {}}
@@ -181,7 +181,7 @@ def build_snapshot(source, output, commit, epoch):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / rel, target)
         for lang in ("", ".zh"):
-            text = (source / f"release/README.{channel}{lang}.md").read_text(
+            text = (source / f"scripts/README.{channel}{lang}.md").read_text(
                 encoding="utf-8"
             )
             (destination / f"README{lang}.md").write_text(

@@ -12,16 +12,27 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.error import HTTPError
+from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
 import pytest
 from skills_source import skill_names
 
-from release import build as builder
-from release import publish as publisher
+from scripts import build as builder
+from scripts import publish as publisher
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def plugin_inventory(root):
+    # Native caches retain Git metadata and Codex's install record outside our payload.
+    return {
+        name: item
+        for name, item in builder.inventory(root).items()
+        if name not in {".git", ".codex-marketplace-install.json"}
+        and not name.startswith(".git/")
+    }
 
 
 def set_version(source, version):
@@ -129,6 +140,99 @@ def package_registry(release_distribution, release_source, tmp_path):
         worker.join(timeout=5)
 
 
+@pytest.fixture
+def git_marketplace(release_distribution, release_source, tmp_path):
+    """Serve a full source default branch and the generated plugin release branch."""
+    output, manifest = release_distribution
+    repository = tmp_path / "marketplace-source"
+    shutil.copytree(release_source, repository)
+    builder.run("git", "init", "--quiet", "--initial-branch=main", cwd=repository)
+    for key, value in (
+        ("user.name", "Installation test"),
+        ("user.email", "test@example.invalid"),
+        ("commit.gpgsign", "false"),
+    ):
+        builder.run("git", "config", key, value, cwd=repository)
+    builder.run("git", "add", "--all", cwd=repository)
+    builder.run("git", "commit", "--quiet", "-m", "Source", cwd=repository)
+    directory = tmp_path / "git-server"
+    directory.mkdir()
+    remote = directory / "marketplace.git"
+    builder.run("git", "init", "--bare", "--quiet", str(remote))
+    builder.run("git", "push", "--quiet", str(remote), "main", cwd=repository)
+    builder.run("git", "symbolic-ref", "HEAD", "refs/heads/main", cwd=remote)
+    builder.run("git", "checkout", "--quiet", "--orphan", "release", cwd=repository)
+
+    def publish_tree(tree, version):
+        builder.run("git", "rm", "--quiet", "-rf", ".", cwd=repository)
+        shutil.copytree(tree, repository, dirs_exist_ok=True)
+        builder.run("git", "add", "--all", cwd=repository)
+        builder.run("git", "commit", "--quiet", "-m", version, cwd=repository)
+        builder.run("git", "push", "--quiet", str(remote), "release", cwd=repository)
+
+    publish_tree(output / "git", manifest["version"])
+
+    def add_version(version):
+        source = tmp_path / version / "source"
+        shutil.copytree(release_source, source)
+        set_version(source, version)
+        output = tmp_path / version / "output"
+        manifest = builder.build_snapshot(source, output, "2" * 40, 1700000000)
+        publish_tree(output / "git", version)
+        return manifest
+
+    class GitServer(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def handle_git(self):
+            url = urlsplit(self.path)
+            length = int(self.headers.get("Content-Length", "0"))
+            result = subprocess.run(
+                ["git", "http-backend"],
+                env={
+                    **os.environ,
+                    "GIT_PROJECT_ROOT": str(directory),
+                    "GIT_HTTP_EXPORT_ALL": "1",
+                    "PATH_INFO": unquote(url.path),
+                    "QUERY_STRING": url.query,
+                    "REQUEST_METHOD": self.command,
+                    "CONTENT_TYPE": self.headers.get("Content-Type", ""),
+                    "CONTENT_LENGTH": str(length),
+                    "HTTP_GIT_PROTOCOL": self.headers.get("Git-Protocol", ""),
+                },
+                input=self.rfile.read(length),
+                capture_output=True,
+                check=True,
+            )
+            headers, body = result.stdout.split(b"\r\n\r\n", 1)
+            headers = [line.decode().split(":", 1) for line in headers.splitlines()]
+            status = next(
+                (int(value.split()[0]) for key, value in headers if key == "Status"),
+                200,
+            )
+            self.send_response(status)
+            for key, value in headers:
+                if key != "Status":
+                    self.send_header(key, value.strip())
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_GET = handle_git
+        do_POST = handle_git
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), GitServer)
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/marketplace.git", add_version
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join(timeout=5)
+
+
 def test_archives_ship_complete_runtime_and_only_selected_platforms(
     release_distribution, release_source
 ):
@@ -141,7 +245,7 @@ def test_archives_ship_complete_runtime_and_only_selected_platforms(
         )
         assert "framework/references/schemas/envelope.schema.json" in names
         assert not any(
-            name.startswith(("tests/", "assets/", ".github/", "release/"))
+            name.startswith(("tests/", "assets/", ".github/", "scripts/"))
             for name in names
         )
         assert (
@@ -176,9 +280,9 @@ def test_shared_list_addition_ships_without_a_second_npm_list(release_source, tm
     (source / resource).write_text(
         "Required runtime resource. [Release metadata](../release.json).\n"
     )
-    files = builder.read_json(source / "release/files.json")
+    files = builder.read_json(source / "scripts/files.json")
     files["shared"].append(resource)
-    builder.write_json(source / "release/files.json", files)
+    builder.write_json(source / "scripts/files.json", files)
     output = tmp_path / "output"
     manifest = builder.build_snapshot(source, output, "1" * 40, 1700000000)
     for channel in ("git", "npm"):
@@ -380,6 +484,10 @@ def test_git_release_is_lean_immutable_and_resumable(release_source, tmp_path):
     manifest = builder.build(repository, "HEAD", output)
     remote = str(tmp_path / "remote.git")
     builder.run("git", "init", "--bare", "-q", remote)
+    builder.run(
+        "git", "push", "--quiet", remote, "HEAD:refs/heads/main", cwd=repository
+    )
+    builder.run("git", "symbolic-ref", "HEAD", "refs/heads/main", cwd=Path(remote))
     first, commit = publisher.prepare_git(output, manifest, tmp_path / "first", remote)
     publisher.publish_git(first, commit, manifest, repository, remote)
     assert builder.run("git", "rev-list", "--count", "release", cwd=Path(remote)) == "1"
@@ -387,6 +495,11 @@ def test_git_release_is_lean_immutable_and_resumable(release_source, tmp_path):
         "git", "ls-tree", "-r", "--name-only", "release", cwd=Path(remote)
     ).splitlines()
     assert set(files) == manifest["files"]["git"].keys()
+    installed = tmp_path / "installed"
+    builder.run("git", "clone", "--quiet", remote, str(installed))
+    builder.run("git", "checkout", "release", cwd=installed)
+    assert builder.run("git", "rev-parse", "HEAD", cwd=installed) == commit
+    assert not builder.run("git", "status", "--porcelain", cwd=installed)
     second, same = publisher.prepare_git(output, manifest, tmp_path / "second", remote)
     assert same == commit
     publisher.publish_git(second, same, manifest, repository, remote)
@@ -422,12 +535,13 @@ def test_existing_registry_version_must_match_actual_download(
 
 
 @pytest.mark.parametrize("target_exists", [False, True])
+@pytest.mark.parametrize("latest_suffix", ["", "-rc.1", "+build.1"])
 def test_npm_release_cannot_downgrade_latest(
-    release_distribution, monkeypatch, target_exists
+    release_distribution, monkeypatch, target_exists, latest_suffix
 ):
     output, manifest = release_distribution
     major, minor, patch = map(int, manifest["version"].split("."))
-    latest = {"version": f"{major}.{minor}.{patch + 1}"}
+    latest = {"version": f"{major}.{minor}.{patch + 1}{latest_suffix}"}
     monkeypatch.setattr(
         publisher,
         "registry_version",
@@ -446,12 +560,16 @@ def test_npm_release_cannot_downgrade_latest(
         publisher.publish_npm(output, manifest)
 
 
+@pytest.mark.parametrize("pending_reads", [0, 2])
+@pytest.mark.parametrize("previous_version", ["0.0.1", "0.0.0-stage", "same-core-rc"])
 def test_npm_publishes_new_version_and_verifies_actual_bytes(
-    release_distribution, monkeypatch
+    release_distribution, monkeypatch, pending_reads, previous_version
 ):
     import io
 
     output, manifest = release_distribution
+    if previous_version == "same-core-rc":
+        previous_version = manifest["version"] + "-rc.1"
     artifact = manifest["artifacts"]["npm"]
     published = {
         "version": manifest["version"],
@@ -463,11 +581,16 @@ def test_npm_publishes_new_version_and_verifies_actual_bytes(
     calls = []
 
     def registry(version):
+        nonlocal pending_reads
         if calls:
+            if version == manifest["version"] and pending_reads:
+                pending_reads -= 1
+                return None
             return published
-        return {"version": "0.0.1"} if version == "latest" else None
+        return {"version": previous_version} if version == "latest" else None
 
     monkeypatch.setattr(publisher, "registry_version", registry)
+    monkeypatch.setattr(publisher.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(
         publisher.subprocess, "run", lambda *args, **kwargs: calls.append(args)
     )
@@ -481,6 +604,32 @@ def test_npm_publishes_new_version_and_verifies_actual_bytes(
     publisher.publish_npm(output, manifest)
     assert len(calls) == 1
     assert str(output / artifact["filename"]) in calls[0][0]
+
+
+def test_npm_registry_error_after_submission_does_not_republish(
+    release_distribution, monkeypatch
+):
+    output, manifest = release_distribution
+    calls = []
+    submitted_reads = 0
+
+    def registry(version):
+        nonlocal submitted_reads
+        if calls:
+            submitted_reads += 1
+            if submitted_reads == 1:
+                return None
+            raise HTTPError("https://registry.npmjs.org", 503, "Unavailable", {}, None)
+        return None
+
+    monkeypatch.setattr(publisher, "registry_version", registry)
+    monkeypatch.setattr(publisher.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(
+        publisher.subprocess, "run", lambda *args, **kwargs: calls.append(args)
+    )
+    with pytest.raises(HTTPError):
+        publisher.publish_npm(output, manifest)
+    assert len(calls) == 1
 
 
 def test_retry_reuses_npm_version_that_already_succeeded(
@@ -606,28 +755,17 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         ]
     )
 
-    marketplace_tree = tmp_path / "marketplace"
+    expected_git_manifest = manifest
     if host in ("claude", "codex") and not public:
-        shutil.copytree(output / "git", marketplace_tree)
+        marketplace_url, add_git_version = request.getfixturevalue("git_marketplace")
 
     def prepare_update():
+        nonlocal expected_git_manifest
         if public:
             return manifest["version"]
         major, minor, patch = map(int, manifest["version"].split("."))
         version = f"{major}.{minor}.{patch + 1}"
-        for name in (
-            ".claude-plugin/plugin.json",
-            ".claude-plugin/marketplace.json",
-            ".codex-plugin/plugin.json",
-            "release.json",
-        ):
-            path = marketplace_tree / name
-            data = builder.read_json(path)
-            if name.endswith("marketplace.json"):
-                data["plugins"][0]["version"] = version
-            else:
-                data["version"] = version
-            builder.write_json(path, data)
+        expected_git_manifest = add_git_version(version)
         return version
 
     def cli(*args):
@@ -644,7 +782,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
 
     if host == "claude":
         marketplace = (
-            "chipweaver/veripower#release" if public else str(marketplace_tree)
+            "chipweaver/veripower#release" if public else marketplace_url + "#release"
         )
         cli("plugin", "install", "veripower", "--marketplace", marketplace, "--json")
         record = builder.read_json(config / "plugins/installed_plugins.json")[
@@ -652,7 +790,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         ]["veripower@chipweaver"][0]
         assert record["version"] == manifest["version"]
         installed = Path(record["installPath"])
-        assert builder.inventory(installed) == manifest["files"]["git"]
+        assert plugin_inventory(installed) == manifest["files"]["git"]
         next_version = prepare_update()
         cli("plugin", "marketplace", "update", "chipweaver")
         cli("plugin", "update", "veripower@chipweaver")
@@ -663,6 +801,10 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         assert (
             builder.read_json(Path(updated["installPath"]) / "release.json")["version"]
             == next_version
+        )
+        assert (
+            plugin_inventory(Path(updated["installPath"]))
+            == expected_git_manifest["files"]["git"]
         )
         cli("plugin", "disable", "veripower@chipweaver")
         assert (
@@ -690,21 +832,37 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         marketplace = (
             ["chipweaver/veripower", "--ref", "release"]
             if public
-            else [str(marketplace_tree)]
+            else [marketplace_url, "--ref", "release"]
         )
         cli("plugin", "marketplace", "add", *marketplace, "--json")
         record = json.loads(cli("plugin", "add", "veripower@chipweaver", "--json"))
         assert record["version"] == manifest["version"]
         installed = Path(record["installedPath"])
         # Codex owns any sibling cache metadata; the payload itself is exact.
-        assert builder.inventory(installed) == manifest["files"]["git"]
+        assert plugin_inventory(installed) == manifest["files"]["git"]
         next_version = prepare_update()
-        if public:
-            cli("plugin", "marketplace", "upgrade", "chipweaver", "--json")
-        else:
-            cli("plugin", "add", "veripower@chipweaver", "--json")
+        cli("plugin", "marketplace", "upgrade", "chipweaver", "--json")
         updated = json.loads(cli("plugin", "list", "--json"))["installed"][0]
         assert updated["version"] == next_version
+        updated_roots = [
+            path.parent
+            for path in installed.parent.glob("*/release.json")
+            if builder.read_json(path)["version"] == next_version
+        ]
+        assert len(updated_roots) == 1
+        if not public:
+            metadata = builder.read_json(
+                updated_roots[0] / ".codex-marketplace-install.json"
+            )
+            assert metadata["source_type"] == "git"
+            assert metadata["source"] == marketplace_url
+            assert metadata["ref_name"] == "release"
+            assert metadata["revision"] == builder.run(
+                "git", "rev-parse", "HEAD", cwd=updated_roots[0]
+            )
+        assert (
+            plugin_inventory(updated_roots[0]) == expected_git_manifest["files"]["git"]
+        )
         configuration = config / "config.toml"
         configuration.write_text(
             configuration.read_text().replace("enabled = true", "enabled = false")
