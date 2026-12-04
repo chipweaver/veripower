@@ -1,10 +1,12 @@
 """Plugin integration preserves the host's permission configuration."""
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from skills_source import skill_names
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -27,7 +29,7 @@ await plugin.setup({
   session: {async hook(name, callback) { hooks[name] = callback; }},
 });
 assert.deepEqual(permission, original);
-assert.equal(skills.length, 12);
+assert.deepEqual(skills.map(skill => skill.name).sort(), JSON.parse(process.argv[3]).sort());
 for (const skill of skills) {
   assert.equal(skill.id, `veripower:${skill.name}`);
   assert.ok(skill.path.endsWith(`/skills/${skill.name}/SKILL.md`));
@@ -44,6 +46,7 @@ assert.ok(hooks.context);
             program,
             (ROOT / ".opencode/plugins/veripower/server.js").as_uri(),
             policy,
+            json.dumps(skill_names(ROOT)),
         ],
         check=True,
         capture_output=True,

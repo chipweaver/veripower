@@ -16,6 +16,8 @@ prose quality directly; assertions about wording do not establish agent behavior
 
 ## Run
 
+Run `npm ci` first for the JavaScript adapter dependencies.
+
 ```bash
 python -m pytest tests/unit/ tests/contracts/
 pre-commit run --all-files
@@ -29,16 +31,25 @@ the production engine has no implicit full-flow configuration.
 `unit/test_model_observations.py` checks completion from successful kernel replies,
 including repeated queries, evidence reuse and redispatch.
 
-Native Codex runtime checks are opt-in:
+Other tests may also require optional local tools; inspect skips when interpreting
+a run.
+
+## Native runtime checks
+
+These opt-in checks exercise host mechanics through installed CLIs or runtime
+packages. See the [release guide](../docs/RELEASING.md) for the validation baseline.
+
+For Codex:
 
 ```bash
 VERIPOWER_CODEX_TESTS=1 python -m pytest -q tests/unit/test_codex_runtime.py
 ```
 
-These use a local Codex app-server with scripted responses to test host mechanics.
-See [Codex setup](../.codex-plugin/README.md) for the adapter's verification scope.
-Other tests may also require optional local tools; inspect skips when interpreting
-a run.
+These use a local Codex app-server and a scripted Responses endpoint. Permission
+probes use fixture hooks. The installed-plugin probe loads the generated distribution through its native
+marketplace and checks that installation leaves hooks untrusted. Hook trust bypass
+is limited to the test session. See [Codex setup](../.codex-plugin/README.md) for
+the adapter's verification scope.
 
 OpenCode 2 native checks use a packed plugin and a scripted localhost provider:
 
@@ -48,10 +59,13 @@ VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.
 
 Set `VERIPOWER_OPENCODE_BIN` when using a separate OpenCode 2 binary. These checks
 cover installed skills, fresh child context, background completion, scheduling reminders
-and host command refusal. DeepSeek native checks use published 0.2.2-rc.5 packages;
+and host command refusal.
+
+DeepSeek native checks use published 0.2.2-rc.5 packages;
 set `VERIPOWER_DSH_NODE_MODULES` to their `node_modules` directory and run the same
 file with `-k dsh`. They cover skill registration, scoped prompt assembly and native
 post-execution decisions through the native tool executor.
+The deferred context passes through the current session-format writer.
 
 Claude Code uses a scripted localhost Messages endpoint to check parent/child
 skill loading, explicit/default background launches, foreground completion,
@@ -62,19 +76,46 @@ lifetime:
 VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py -k claude
 ```
 
+## Distribution and installation checks
+
+`unit/test_release.py` exercises the actual Git and npm archives, reproducible
+generation from a selected commit, installed CLI execution outside the checkout,
+immutable Git release refs and partial-publication retries. Native installation
+and lifecycle checks require all four host CLIs and pnpm, and are opt-in:
+
+```bash
+VERIPOWER_INSTALL_TESTS=1 python -m pytest -q tests/unit/test_release.py
+```
+
+Shared fixtures build current tracked files into both distributions. Set
+`VERIPOWER_RELEASE_OUTPUT` to check an already-built release instead. Native runtime
+tests use those archives and trees, with skill expectations derived from the
+packaged directories.
+
+Before publication, DSH and OpenCode install real tarballs from a local npm protocol
+endpoint. Their lifecycle checks advertise later patch and version-range-breaking
+releases and verify the installed version and payload. DSH gets a fresh test
+metadata cache between simulated releases; its profile stays installed. All four
+hosts check updates, disable, enable, removal and reinstallation, inspecting
+registrations and installed revisions. After publication, public CLI checks use
+`VERIPOWER_PUBLIC_INSTALL=1`; see the [release guide](../docs/RELEASING.md) for the
+full command.
+
+## Experiments
+
 Model and EDA experiments are manual checks outside the default pytest run.
-Run `npm ci` first for the JavaScript adapter dependencies.
-Use the target platform for platform claims, and report unrun checks explicitly.
+Scripted providers test host mechanics; model judgment and EDA quality need
+their own experiments. Use the target platform for platform claims, and report
+unrun checks explicitly.
 
-The opt-in tests above cover the listed host mechanics. Add targeted checks for
-behavior affected by a change that existing tests do not exercise. Lifecycle checks
-verify registrations and actual installed revisions after relevant operations,
-such as update, disable, removal and reinstallation. Execution and recovery checks
-may involve concurrent tasks, delegated review, restart recovery or controlled
-failures. The native DeepSeek test sends the adapter's deferred context through
-the current session-format writer.
+Add targeted checks for affected behavior that existing tests do not exercise.
+Execution and recovery checks may involve concurrent tasks, delegated review,
+restart recovery or controlled failures.
 
-Shared helpers live in `skills_source.py`; fixtures live beside the tests that use them.
+## Helpers and fixtures
+
+Shared helpers live in `skills_source.py`; shared release fixtures live in
+`conftest.py`. Test-specific fixtures live beside their tests.
 
 Report parser fixtures isolate tool syntax and measurement semantics. They do not
 encode a benchmark design or set acceptance thresholds from its measurements.

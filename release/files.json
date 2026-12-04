@@ -1,0 +1,33 @@
+{
+  "shared": [
+    "skills/",
+    "framework/scripts/",
+    "framework/references/",
+    "framework/README.md",
+    "requirements.txt",
+    "LICENSE",
+    "docs/eda-env.md",
+    "docs/eda-env.zh.md",
+    "docs/USER-MANUAL.md",
+    "docs/USER-MANUAL.zh.md",
+    "docs/ARCHITECTURE.md",
+    "docs/ARCHITECTURE.zh.md"
+  ],
+  "git": [
+    ".agents/plugins/marketplace.json",
+    ".claude-plugin/",
+    ".claude/adapter.py",
+    ".claude/hooks.json",
+    ".claude/instructions.md",
+    ".claude/README.md",
+    ".codex-plugin/"
+  ],
+  "npm": [
+    "package.json",
+    ".dsh/cordis.patch.yml",
+    ".dsh/plugins/",
+    ".dsh/README.md",
+    ".opencode/plugins/",
+    ".opencode/README.md"
+  ]
+}

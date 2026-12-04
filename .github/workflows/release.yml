@@ -1,0 +1,62 @@
+name: Release
+
+on: workflow_dispatch
+
+concurrency:
+  group: veripower-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.15.0"
+          package-manager-cache: false
+      - name: Install validation tools
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          npm ci --ignore-scripts
+          npm install --global @anthropic-ai/claude-code@2.1.332 @openai/codex@0.173.0 @opencode/cli@2.4.4 @deepseek-ai/dsh@0.2.2-rc.5 pnpm@11.21.0
+      - name: Check source and build both distributions
+        run: |
+          python -m pytest -q tests/unit/ tests/contracts/
+          pre-commit run --all-files
+          python release/build.py build --ref HEAD --output "$RUNNER_TEMP/distributions"
+          claude plugin validate "$RUNNER_TEMP/distributions/git" --strict
+      - name: Check native runtimes against generated distributions
+        env:
+          VERIPOWER_CODEX_TESTS: "1"
+          VERIPOWER_CLAUDE_TESTS: "1"
+          VERIPOWER_OPENCODE_TESTS: "1"
+          VERIPOWER_INSTALL_TESTS: "1"
+        run: |
+          export VERIPOWER_RELEASE_OUTPUT="$RUNNER_TEMP/distributions"
+          export VERIPOWER_DSH_NODE_MODULES="$(npm root --global)/@deepseek-ai/dsh/node_modules"
+          python -m pytest -q tests/unit/test_platform_runtime.py tests/unit/test_codex_runtime.py tests/unit/test_release.py
+      - name: Publish the verified artifacts and verify public pointers
+        run: |
+          gh auth setup-git
+          python release/publish.py "$RUNNER_TEMP/distributions"
+      - name: Verify public installation entry points
+        env:
+          VERIPOWER_INSTALL_TESTS: "1"
+          VERIPOWER_PUBLIC_INSTALL: "1"
+        run: |
+          export VERIPOWER_RELEASE_OUTPUT="$RUNNER_TEMP/distributions"
+          python -m pytest -q tests/unit/test_release.py -k native_installation_lifecycle

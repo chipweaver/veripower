@@ -10,7 +10,8 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-BINARY, PACKAGE, WORKDIR, POLICY = sys.argv[1:]
+BINARY, PACKAGE, WORKDIR, POLICY, EXPECTED_SKILLS = sys.argv[1:]
+expected_skills = {f"veripower:{name}" for name in json.loads(EXPECTED_SKILLS)}
 ROOT = pathlib.Path(WORKDIR)
 ROOT.mkdir(exist_ok=True)
 requests = []
@@ -120,7 +121,7 @@ env["OPENCODE_PASSWORD"] = "local-runtime-test"
 env["OPENCODE_DISABLE_MODELS_FETCH"] = "true"
 env["PROBE_API_KEY"] = "fixture"
 config = {
-    "plugins": ["veripower@file:" + PACKAGE],
+    "plugins": ["@chipweaver/veripower@file:" + PACKAGE],
     "model": "fixture/probe",
     "providers": {
         "fixture": {
@@ -187,7 +188,9 @@ try:
     print("packed plugin", v, flush=True)
     assert v[0]["state"]["status"] == "active"
     skill = req("/api/skill")
-    assert len([x for x in skill["data"] if x["id"].startswith("veripower:")]) == 12
+    assert {
+        x["id"] for x in skill["data"] if x["id"].startswith("veripower:")
+    } == expected_skills
     sess = req(
         "/api/session",
         {

@@ -1,6 +1,6 @@
 {
-  "name": "veripower",
-  "version": "0.2.11",
+  "name": "@chipweaver/veripower",
+  "version": "0.2.12",
   "description": "Host-neutral IC design workflow with native coding-agent adapters",
   "type": "module",
   "license": "MIT",
@@ -27,5 +27,14 @@
   "exports": {
     "./server": "./.opencode/plugins/veripower/server.js",
     "./dsh": "./.dsh/plugins/veripower.js"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chipweaver/veripower.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "private": true
 }

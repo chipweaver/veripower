@@ -1,15 +1,19 @@
 # VeriPower on OpenCode
 
 The adapter uses OpenCode 2's native plugin API, skills, background subagents and
-completion notifications. The native checks below were exercised with OpenCode 2.4.1.
+completion notifications. The native checks below were exercised with OpenCode 2.4.4.
 
 ## Install
 
 Install a package plugin into OpenCode's global configuration through its CLI:
 
 ```bash
-opencode plugin add git+https://github.com/chipweaver/veripower.git
+opencode plugin add @chipweaver/veripower
 ```
+
+A bare package name installs the registry's current release.
+Use `@chipweaver/veripower@latest` only to opt into following updates automatically;
+use an exact version for reproducible experiments.
 
 For a working copy, run `npm ci` in the checkout and launch OpenCode there. It
 discovers `.opencode/plugins/veripower/server.js`. Use either the package installation
@@ -39,11 +43,13 @@ routing and evidence.
 
 ## Update, disable or remove
 
+Collect active task executors before updating or removing the plugin.
+
 Use the CLI to check and update installed package plugins:
 
 ```bash
 opencode plugin check
-opencode plugin update git+https://github.com/chipweaver/veripower.git
+opencode plugin update @chipweaver/veripower
 ```
 
 The package target identifies the configured installation. Local directory
@@ -60,7 +66,7 @@ To disable an installed plugin, append `"-veripower"` to the `plugins` array.
 Remove that entry to re-enable it. To uninstall the package:
 
 ```bash
-opencode plugin remove git+https://github.com/chipweaver/veripower.git
+opencode plugin remove @chipweaver/veripower
 ```
 
 For a local plugin, remove its configured path or remove it from the discovery

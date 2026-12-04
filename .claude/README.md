@@ -7,8 +7,7 @@ This integration was checked with Claude Code 2.1.332.
 ## Install
 
 ```bash
-claude plugin marketplace add chipweaver/veripower
-claude plugin install veripower@chipweaver
+claude plugin install veripower --marketplace chipweaver/veripower#release
 ```
 
 The install command uses user scope by default. Use `--scope project` or
@@ -47,6 +46,8 @@ open until its executors finish. Closing stdin starts Claude Code's bounded
 background wait; see the native [session lifecycle](https://code.claude.com/docs/en/headless#background-tasks-at-exit).
 
 ## Update or remove
+
+Collect active task executors before updating or removing the plugin.
 
 Refresh the marketplace catalog, then update the installed plugin:
 
@@ -90,7 +91,7 @@ and child sessions with a scripted localhost Messages endpoint:
 VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py -k claude
 ```
 
-These probes load the checkout through `--plugin-dir` and check parent/child
+These probes load the generated Git distribution through `--plugin-dir` and check parent/child
 context, skill loading, explicit and default background launches, foreground
 completion, launch failure, reminders, host command refusal and streaming-session
 lifetime. To check installation and lifecycle behavior, inspect the registered

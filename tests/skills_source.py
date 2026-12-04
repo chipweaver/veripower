@@ -9,12 +9,15 @@ from pathlib import Path
 
 PLUGIN_ROOT: Path = Path(__file__).resolve().parents[1]
 
+
 # Derived live from the filesystem (the source of truth) — every skills/<name>/
 # with a SKILL.md. Not a hand-maintained list: a new skill is auto-covered by
 # the contract lints, and there is nothing to drift.
-SKILL_DIRS: list[str] = sorted(
-    d.name for d in (PLUGIN_ROOT / "skills").iterdir() if (d / "SKILL.md").is_file()
-)
+def skill_names(root: Path) -> list[str]:
+    return sorted(path.parent.name for path in (root / "skills").glob("*/SKILL.md"))
+
+
+SKILL_DIRS: list[str] = skill_names(PLUGIN_ROOT)
 
 
 def load_task_schema(task: str) -> dict:

@@ -5,11 +5,12 @@ the shared skills through the native provider.
 
 ## Install
 
-Validated with DeepSeek Harness 0.2.2-rc.5. Installation belongs to a profile;
+Validated with DeepSeek Harness 0.2.2-rc.5 and pnpm 11.21.0. The CLI's native
+package manager requires `pnpm` on `PATH`. Installation belongs to a profile;
 use the same profile when installing and running VeriPower. The examples use `web`:
 
 ```bash
-dsh plugin --profile web add "veripower@git+https://github.com/chipweaver/veripower.git"
+dsh plugin --profile web add @chipweaver/veripower
 dsh web
 ```
 
@@ -43,29 +44,34 @@ notice; `job_output` waits for background command results.
 
 ## Update or remove
 
-Web and Desktop provide native plugin management for updates, removal and
-enablement. The CLI commands below manage the `web` profile. Desktop uses its
-own installation runtime; the npm CLI's profile commands do not manage it.
+The CLI commands below manage the `web` profile used by `dsh web`.
+DSH Desktop is outside this release's supported installation and validation scope.
 
-To update:
+Collect active task runs before updating or removing the plugin. These operations
+can remove files still needed by an executor. After changes, start a new session
+and check the loaded version, skills and adapter paths.
+
+To update to the current published release, including a new minor or major version:
 
 ```bash
-dsh plugin --profile web update veripower
+dsh plugin --profile web update @chipweaver/veripower --latest
 ```
+
+Without `--latest`, pnpm keeps updates within the profile's saved version range.
+To reproduce an experiment, install an exact package version.
 
 To remove:
 
 ```bash
-dsh plugin --profile web remove veripower
+dsh plugin --profile web remove @chipweaver/veripower
 ```
+
+If removal interrupted a flow, restore the bundle and resume the session to
+collect the outstanding work.
 
 Profiles with hot reload enabled apply watched configuration changes while
 running. Follow the host's restart prompt; restart profiles without hot reload
 after changes.
-
-Collect active task runs before uninstalling. Removal can delete the CLI files
-that an executor or its parent still needs. Restore the bundle and resume the
-session before collecting work interrupted by removal.
 
 To disable the adapter, add this entry to the profile's `cordis.patch.yml` list:
 

@@ -29,7 +29,7 @@ be wrong and are open to revision.
 | Claude Code integration | `.claude-plugin/` manifests, `.claude/` implementation |
 | opencode integration | `.opencode/` |
 | DeepSeek Harness integration | `.dsh/` |
-| Codex integration | `.codex-plugin/` |
+| Codex integration | `.agents/plugins/` catalog, `.codex-plugin/` implementation |
 
 For a task change, follow its inputs through the skill, scripts and outputs. Keep
 commands, callers and result readers consistent. A new task also needs registration
@@ -96,6 +96,9 @@ Default to a routine release. All platforms share one VeriPower version.
 When releasing, keep `package.json`, `package-lock.json`, the Claude plugin and
 marketplace manifests, the Codex plugin manifest, and the version shown in both
 root READMEs consistent.
+
+Build, validation, publication and retry instructions are in the
+[release guide](docs/RELEASING.md).
 
 ## Commits and pull requests
 

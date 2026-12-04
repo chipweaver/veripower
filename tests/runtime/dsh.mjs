@@ -8,7 +8,7 @@ import { createScope } from '@deepseek-ai/dsh-scope';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { releasedV4SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v3-to-v4';
-const adapter = await import(pathToFileURL(createRequire(process.argv[2]).resolve('veripower/dsh')).href);
+const adapter = await import(pathToFileURL(createRequire(process.argv[2]).resolve('@chipweaver/veripower/dsh')).href);
 const ctx = new Context();
 await ctx.plugin(SkillRegistry);
 await ctx.plugin(SystemPrompt);
@@ -18,7 +18,7 @@ await ctx.plugin(adapter);
 
 try {
  const skills = await ctx.skills.list();
- assert.equal(skills.length, 12);
+ assert.deepEqual(skills.map(skill => skill.name).sort(), JSON.parse(process.argv[3]).sort());
  const prompt = await ctx.systemPrompt.assemble();
  assert.ok(prompt.sections.some(s => s.name === 'veripower:tool-mapping'));
  const scope = createScope(ctx, {});

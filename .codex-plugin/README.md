@@ -2,12 +2,12 @@
 
 The adapter supplies installed paths and translates the shared skills' tool calls to native
 subagents and shell execution.
-The command and lifecycle behavior described here was checked with Codex CLI 0.172.0.
+The command and lifecycle behavior described here was checked with Codex CLI 0.173.0.
 
 ## Install
 
 ```bash
-codex plugin marketplace add chipweaver/veripower
+codex plugin marketplace add chipweaver/veripower --ref release
 codex plugin add veripower@chipweaver --json
 codex --enable hooks --enable multi_agent_v2
 ```
@@ -66,7 +66,8 @@ The shared design-flow skill applies the task's actual authorization to engineer
 The kernel records decisions and checks artifact validity. Codex controls tool
 execution permissions.
 
-The [manifest](plugin.json) declares skills and hooks relative to the plugin root.
+The [native marketplace](../.agents/plugins/marketplace.json) points to the plugin root.
+The [manifest](plugin.json) declares its skills and hooks relative to that root.
 The [adapter](adapter.py) supplies execution mappings through SessionStart and
 SubagentStart. After a native `spawn_agent` succeeds, PostToolUse adds a scheduling
 reminder for a VeriPower task executor. See the official [plugin packaging](https://developers.openai.com/plugins/build/plugins)
@@ -81,8 +82,9 @@ VERIPOWER_CODEX_TESTS=1 pytest -q tests/unit/test_codex_runtime.py
 
 The native tests use Codex App Server and a scripted localhost Responses endpoint. They check
 host permission acceptance/rejection, ordinary help/execution without plugin prompts, and fresh
-subagent context, post-launch reminders and parent waiting. The probe loads its own fixture hooks with
-marketplace plugin loading disabled.
+subagent context, post-launch reminders and parent waiting. Permission probes use fixture
+hooks. The installed-plugin probe loads the generated distribution through its native
+marketplace and checks that installation leaves hooks untrusted.
 
 For installation and lifecycle checks, use an isolated Codex configuration to
 check the registered source, installed files and version, discovered hooks and

@@ -2,5 +2,4 @@
 # Install: pip install -r requirements.txt
 jsonschema>=4.18
 referencing
-pytest
 PyYAML>=6.0

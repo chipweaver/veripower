@@ -22,7 +22,7 @@ other ready work.
 | Platform | Entry and implementation | Guide |
 |---|---|---|
 | Claude Code | [Manifest](../.claude-plugin/plugin.json); [.claude/hooks.json](../.claude/hooks.json), adapter.py and instructions.md | [Claude Code](../.claude/README.md) |
-| Codex | [Manifest](../.codex-plugin/plugin.json); [hooks.json](../.codex-plugin/hooks.json), adapter.py and instructions.md | [Codex](../.codex-plugin/README.md) |
+| Codex | [Native marketplace](../.agents/plugins/marketplace.json), [manifest](../.codex-plugin/plugin.json); [hooks.json](../.codex-plugin/hooks.json), adapter.py and instructions.md | [Codex](../.codex-plugin/README.md) |
 | OpenCode v2 | [Package server export](../package.json), project discovery; [server.js](../.opencode/plugins/veripower/server.js) registers skills and session/tool hooks | [OpenCode](../.opencode/README.md) |
 | DSH | [Package bundle/export](../package.json), [profile patch](../.dsh/cordis.patch.yml); [veripower.js](../.dsh/plugins/veripower.js) registers skills, prompt and tool context | [DSH](../.dsh/README.md) |
 | OpenCode v1 | Separate opencode-v1 branch; flat .opencode/plugins/veripower.js, server export and native skills.paths | [v1 branch guide](https://github.com/chipweaver/veripower/blob/opencode-v1/.opencode/README.md) |

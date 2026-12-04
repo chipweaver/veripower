@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -53,6 +54,8 @@ def run_codex(
     *,
     approval_policy="on-request",
     host_rule=None,
+    installed=False,
+    release=None,
 ):
     """Drive one app-server turn; fixtures and hook overrides stay under tmp_path."""
     fixture = tmp_path / "plugin"
@@ -149,7 +152,7 @@ def run_codex(
         "-c",
         "features.remote_plugin=false",
         "-c",
-        "features.plugins=false",
+        f"features.plugins={'true' if installed else 'false'}",
         "-c",
         "features.hooks=true",
         "-c",
@@ -161,6 +164,26 @@ def run_codex(
     codex_home.mkdir()
     env = os.environ.copy()
     env["CODEX_HOME"] = str(codex_home)
+    if installed:
+        (config / "hooks.json").unlink()
+        marketplace = tmp_path / "marketplace"
+        shutil.copytree(release, marketplace)
+        # Exercise Codex's native catalog on its own.
+        (marketplace / ".claude-plugin/marketplace.json").unlink()
+        subprocess.run(
+            ["codex", "plugin", "marketplace", "add", str(marketplace), "--json"],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        result = subprocess.run(
+            ["codex", "plugin", "add", "veripower@chipweaver", "--json"],
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        fixture = Path(json.loads(result.stdout)["installedPath"])
     with (tmp_path / "stderr.log").open("w") as log:
         process = subprocess.Popen(
             args,
@@ -202,6 +225,14 @@ def run_codex(
                 events.append(event)
                 if event.get("id") == 1 and "result" in event:
                     _send({"method": "initialized", "params": {}})
+                    if installed:
+                        _send(
+                            {
+                                "id": 9,
+                                "method": "hooks/list",
+                                "params": {"cwds": [str(tmp_path)]},
+                            }
+                        )
                     _send(
                         {
                             "id": 2,
@@ -259,6 +290,27 @@ def run_codex(
             server.server_close()
     assert completed, (tmp_path / "stderr.log").read_text()
     assert not errors, errors
+    if installed:
+        listed = next(event["result"] for event in events if event.get("id") == 9)
+        hooks = [
+            hook
+            for entry in listed["data"]
+            for hook in entry["hooks"]
+            if hook.get("pluginId") == "veripower@chipweaver"
+        ]
+        declared = json.loads((fixture / ".codex-plugin/hooks.json").read_text())[
+            "hooks"
+        ]
+        expected = Counter(
+            event[0].lower() + event[1:]
+            for event, groups in declared.items()
+            for group in groups
+            for _ in group["hooks"]
+        )
+        assert Counter(hook["eventName"] for hook in hooks) == expected, listed
+        assert all(Path(hook["sourcePath"]).is_relative_to(fixture) for hook in hooks)
+        assert all(hook["trustStatus"] == "untrusted" for hook in hooks)
+        assert str(fixture) in json.dumps(requests[0])
     return events, requests
 
 
@@ -317,7 +369,10 @@ def test_never_uses_host_policy_without_plugin_prompts(
     assert (tmp_path / "executed").exists() == executed
 
 
-def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
+@pytest.mark.parametrize("installed", [False, True])
+def test_fresh_native_child_receives_adapter_and_parent_waits(
+    tmp_path, installed, release_distribution
+):
     child_requests = []
 
     def _response(body, number, fixture):
@@ -328,6 +383,8 @@ def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
             for item in inputs
         )
         if is_child:
+            if installed:
+                assert str(fixture) in json.dumps(body)
             child_requests.append(body)
             if not any(
                 item.get("call_id") == "child_read"
@@ -337,7 +394,7 @@ def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
                 return call(
                     "exec_command",
                     {
-                        "cmd": f"cat {ROOT}/skills/lint-cdc/SKILL.md",
+                        "cmd": f"cat {fixture if installed else ROOT}/skills/lint-cdc/SKILL.md",
                         "workdir": str(tmp_path),
                     },
                     "child_read",
@@ -368,7 +425,12 @@ def test_fresh_native_child_receives_adapter_and_parent_waits(tmp_path):
             )
         return message("parent resumed after child")
 
-    unused, requests = run_codex(tmp_path, _response)
+    unused, requests = run_codex(
+        tmp_path,
+        _response,
+        installed=installed,
+        release=release_distribution[0] / "git",
+    )
     assert child_requests, "Codex did not start a child"
     assert "VeriPower on Codex" in json.dumps(child_requests[0])
     assert "Run the fixture test; spawn a fixture child" not in json.dumps(
