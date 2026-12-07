@@ -103,39 +103,53 @@ run_selected_tests() {
 		echo "# seed: $SEED"
 	} >"$regression_log"
 
+	local results=() running=0 test_id uvm_testname
 	while IFS='|' read -r test_id uvm_testname; do
 		[[ -n "$test_id" ]] || continue
-		local test_seed log_path status_path cov_dir cov_name status fsdb_path simv_rc
-		test_seed="$SEED"
-		log_path="$RUN_LOG_DIR/${test_id}.log"
-		status_path="$RUN_LOG_DIR/${test_id}.status"
-		cov_dir="$ROOT/cov_test/cov_${uvm_testname}_${test_seed}"
-		cov_name="${uvm_testname}_${test_seed}"
-		# Full-hierarchy FSDB waveform of this test's run, at the run-dir root
-		# (NOT $RUN_LOG_DIR=logs/), where simulation-triage reads it via sim_run.
-		# Retained only for failing tests (gc-on-pass below).
-		fsdb_path="$ROOT/${test_id}.fsdb"
-		# Clear prior status and waveforms; a run must produce its own completion result.
-		rm -f "$status_path" "$fsdb_path"
-		rm -rf "$cov_dir.vdb"
-		# The seed passed to the simulator is the one recorded in the regression log.
-		simv_rc=0
-		IPD_FSDB_FILE="$fsdb_path" \
-			"./$SIMV" +UVM_TESTNAME="$uvm_testname" +IPD_TEST_ID="$test_id" \
-			+IPD_STATUS_PATH="$status_path" +ntb_random_seed="$test_seed" \
-			"${VCS_COV_ARGS[@]}" -cm_dir "$cov_dir" -cm_name "$cov_name" \
-			-ucli -do "$(dirname "${BASH_SOURCE[0]}")/dump.tcl" \
-			-l "$log_path" || simv_rc=$?
-		[ "$simv_rc" -eq 0 ] || echo "run_vcs_regression: $test_id simv exit $simv_rc (test failed)" >&2
-		if [ "$simv_rc" -eq 0 ] && [ -f "$status_path" ] && [ "$(cat "$status_path")" = "PASS" ]; then
-			status="PASS"
-			rm -f "$fsdb_path" # gc-on-pass: keep an FSDB only for failing tests
-		else
-			status="FAIL"
+		results+=("$RUN_LOG_DIR/${test_id}.result")
+		if ((running >= SIM_JOBS)); then
+			wait -n
+			running=$((running - 1))
 		fi
-		# RESULT line format is a stable contract — see file header before changing.
-		echo "RESULT $test_id $status uvm_testname=$uvm_testname log=$log_path" >>"$regression_log"
+		run_test "$test_id" "$uvm_testname" &
+		running=$((running + 1))
 	done <<<"$selected"
+	wait
+	cat "${results[@]}" >>"$regression_log"
+}
+
+run_test() {
+	local test_id="$1" uvm_testname="$2"
+	local test_seed log_path status_path cov_dir cov_name status fsdb_path simv_rc
+	test_seed="$SEED"
+	log_path="$RUN_LOG_DIR/${test_id}.log"
+	status_path="$RUN_LOG_DIR/${test_id}.status"
+	cov_dir="$ROOT/cov_test/cov_${uvm_testname}_${test_seed}"
+	cov_name="${uvm_testname}_${test_seed}"
+	# Full-hierarchy FSDB waveform of this test's run, at the run-dir root
+	# (NOT $RUN_LOG_DIR=logs/), where simulation-triage reads it via sim_run.
+	# Retained only for failing tests (gc-on-pass below).
+	fsdb_path="$ROOT/${test_id}.fsdb"
+	# Clear prior status and waveforms; a run must produce its own completion result.
+	rm -f "$status_path" "$fsdb_path"
+	rm -rf "$cov_dir.vdb"
+	# The seed passed to the simulator is the one recorded in the regression log.
+	simv_rc=0
+	IPD_FSDB_FILE="$fsdb_path" \
+		"./$SIMV" +UVM_TESTNAME="$uvm_testname" +IPD_TEST_ID="$test_id" \
+		+IPD_STATUS_PATH="$status_path" +ntb_random_seed="$test_seed" \
+		"${VCS_COV_ARGS[@]}" -cm_dir "$cov_dir" -cm_name "$cov_name" \
+		-ucli -do "$(dirname "${BASH_SOURCE[0]}")/dump.tcl" \
+		-l "$log_path" || simv_rc=$?
+	[ "$simv_rc" -eq 0 ] || echo "run_vcs_regression: $test_id simv exit $simv_rc (test failed)" >&2
+	if [ "$simv_rc" -eq 0 ] && [ -f "$status_path" ] && [ "$(cat "$status_path")" = "PASS" ]; then
+		status="PASS"
+		rm -f "$fsdb_path" # gc-on-pass: keep an FSDB only for failing tests
+	else
+		status="FAIL"
+	fi
+	# RESULT line format is a stable contract — see file header before changing.
+	echo "RESULT $test_id $status uvm_testname=$uvm_testname log=$log_path" >"$RUN_LOG_DIR/${test_id}.result"
 }
 
 coverage() {

@@ -19,7 +19,7 @@ Harness 提供模型交互、上下文、工具和子 agent，并管理文件访
 <!-- Reused unchanged from the VeriPower paper. -->
 <p align="center">
   <a href="../assets/veripower-methodology-and-mechanisms.png">
-    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-methodology-and-mechanisms.png" alt="设计与检验围绕共同需求演进；编排 agent 衔接任务执行与流程协调" width="960" />
+    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-methodology-and-mechanisms.png" alt="设计与检验围绕共同需求演进；编排 agent 衔接任务执行与流程协调" width="960" />
   </a>
   <br>
   <sub>开发方法与执行机制 · <a href="../assets/veripower-methodology-and-mechanisms.png">查看原图</a></sub>
@@ -60,12 +60,12 @@ Harness 提供模型交互、上下文、工具和子 agent，并管理文件访
 下图展示任务间的成果依赖、工程前置和条件顺序：
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/chipweaver/veripower/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-task-relations.png" alt="任务间的成果依赖、工程前置和条件顺序" width="640" />
+  <img src="https://raw.githubusercontent.com/chipweaver/veripower/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-task-relations.png" alt="任务间的成果依赖、工程前置和条件顺序" width="640" />
   <br>
   <sub>任务关系 · 细实线：成果依赖；粗实线：工程前置；虚线：条件顺序。</sub>
 </p>
 
-[查看原图](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-task-relations.png)
+[查看原图](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-task-relations.png)
 
 引擎沿成果依赖和工程前置补齐目标所需工作，合并共同部分；条件顺序仅安排相关工作的先后。
 
@@ -91,7 +91,7 @@ Harness 提供模型交互、上下文、工具和子 agent，并管理文件访
 <!-- Reused unchanged from the VeriPower paper. -->
 <p align="center">
   <a href="../assets/veripower-task-artifact-relations.png">
-    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-task-artifact-relations.png" alt="任务使用输入、产生输出并报告判定与证据；结论关联记录的输入和输出版本" width="800" />
+    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-task-artifact-relations.png" alt="任务使用输入、产生输出并报告判定与证据；结论关联记录的输入和输出版本" width="800" />
   </a>
   <br>
   <sub>任务、成果与结论 · <a href="../assets/veripower-task-artifact-relations.png">查看原图</a></sub>
@@ -141,7 +141,7 @@ Harness 提供模型交互、上下文、工具和子 agent，并管理文件访
 | 任务声明与成果依赖 | [rules.py](../framework/scripts/rules.py) |
 | 任务选择与组合 | [workflow.py](../framework/scripts/workflow.py) |
 | 结果有效性、调度与发布 | [kernel.py](../framework/scripts/kernel.py) 和 [framework 组件](../framework/README.md) |
-| Agent harness 适配 | [Claude Code](../.claude/README.md)、[OpenCode](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.opencode/README.md)、[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.dsh/README.md)、[Codex](../.codex-plugin/README.md) |
+| Agent harness 适配 | [Claude Code](../.claude/README.md)、[OpenCode](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.opencode/README.md)、[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.dsh/README.md)、[Codex](../.codex-plugin/README.md) |
 
 工程准备、命令使用和交付复核见[用户指南](USER-MANUAL.zh.md)，开发与验证约定见
-[Contributing](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/CONTRIBUTING.md)。
+[Contributing](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/CONTRIBUTING.md)。

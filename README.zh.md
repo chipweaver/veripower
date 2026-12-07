@@ -4,7 +4,7 @@
 
 Give your coding agent a workflow for chip design and verification.
 
-版本：v0.2.13。
+版本：v0.2.14。
 
 本产物包含完整 Python 运行文件，以及两个平台的原生 Git 插件：
 

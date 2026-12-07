@@ -96,7 +96,7 @@ context, skill loading, explicit and default background launches, foreground
 completion, launch failure, reminders, host command refusal and streaming-session
 lifetime. To check installation and lifecycle behavior, inspect the registered
 scope, installed version and actual loaded copy
-in an isolated installation. See [testing](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/tests/README.md) for verification scope.
+in an isolated installation. See [testing](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/tests/README.md) for verification scope.
 
 `hooks.json` configures installed plugin execution. `settings.json`, `CLAUDE.md` and
 `hooks/` configure development sessions in this repository; installing the plugin does

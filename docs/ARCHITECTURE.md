@@ -26,7 +26,7 @@ and delegate engineering decisions.
 <!-- Reused unchanged from the VeriPower paper. -->
 <p align="center">
   <a href="../assets/veripower-methodology-and-mechanisms.png">
-    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-methodology-and-mechanisms.png" alt="Design and checking evolve under shared requirements; an orchestrating agent connects task execution with workflow coordination" width="960" />
+    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-methodology-and-mechanisms.png" alt="Design and checking evolve under shared requirements; an orchestrating agent connects task execution with workflow coordination" width="960" />
   </a>
   <br>
   <sub>Development method and execution mechanisms · <a href="../assets/veripower-methodology-and-mechanisms.png">View full size</a></sub>
@@ -80,12 +80,12 @@ The graph shows artifact inputs, engineering prerequisites and conditional
 ordering between tasks:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/chipweaver/veripower/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-task-relations.png" alt="Artifact dependencies, engineering prerequisites and conditional ordering between tasks" width="640" />
+  <img src="https://raw.githubusercontent.com/chipweaver/veripower/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-task-relations.png" alt="Artifact dependencies, engineering prerequisites and conditional ordering between tasks" width="640" />
   <br>
   <sub>Task relationships · Thin solid arrows: artifact inputs; thick solid arrows: engineering prerequisites; dashed arrows: conditional ordering.</sub>
 </p>
 
-[View full size](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-task-relations.png)
+[View full size](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-task-relations.png)
 
 The engine follows artifact inputs and engineering prerequisites to include the
 required work for the selected goals, merging shared tasks. Conditional ordering
@@ -122,7 +122,7 @@ used and delivered:
 <!-- Reused unchanged from the VeriPower paper. -->
 <p align="center">
   <a href="../assets/veripower-task-artifact-relations.png">
-    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2557804940e659f7313c7553dd63fcd7798d1fd7/assets/veripower-task-artifact-relations.png" alt="A task uses inputs, produces outputs and reports a verdict and evidence; the conclusion is associated with recorded input and output versions" width="800" />
+    <img src="https://raw.githubusercontent.com/chipweaver/veripower/2cafeef7f4205a289e5213cac877eee4df454997/assets/veripower-task-artifact-relations.png" alt="A task uses inputs, produces outputs and reports a verdict and evidence; the conclusion is associated with recorded input and output versions" width="800" />
   </a>
   <br>
   <sub>Tasks, artifacts and conclusions · <a href="../assets/veripower-task-artifact-relations.png">View full size</a></sub>
@@ -190,8 +190,8 @@ conclusion-producing tasks in `status.tasks`.
 | Task declarations and artifact dependencies | [rules.py](../framework/scripts/rules.py) |
 | Task selection and composition | [workflow.py](../framework/scripts/workflow.py) |
 | Result validity, scheduling and publication | [kernel.py](../framework/scripts/kernel.py) and the [framework components](../framework/README.md) |
-| Agent harness integration | [Claude Code](../.claude/README.md), [OpenCode](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.opencode/README.md), [DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.dsh/README.md), [Codex](../.codex-plugin/README.md) |
+| Agent harness integration | [Claude Code](../.claude/README.md), [OpenCode](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.opencode/README.md), [DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.dsh/README.md), [Codex](../.codex-plugin/README.md) |
 
 Workspace setup, commands and delivery review are covered in the
 [user guide](USER-MANUAL.md). Development and validation practices are in
-[Contributing](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/CONTRIBUTING.md).
+[Contributing](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/CONTRIBUTING.md).

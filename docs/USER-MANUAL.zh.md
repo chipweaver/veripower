@@ -8,7 +8,7 @@
 
 选择 agent harness，例如 Claude Code、OpenCode、DeepSeek Harness 或 Codex，按对应的平台指南安装：
 
-[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.opencode/README.md) · [DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.opencode/README.md) · [DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
 
 平台指南说明安装、启用、更新及专用配置。启用插件后开启会话，让 agent 列出可用的 VeriPower skills，确认已加载。
 

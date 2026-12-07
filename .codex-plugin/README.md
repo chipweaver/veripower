@@ -89,4 +89,4 @@ marketplace and checks that installation leaves hooks untrusted.
 For installation and lifecycle checks, use an isolated Codex configuration to
 check the registered source, installed files and version, discovered hooks and
 their trust status, and the effects of update, disable and removal. See
-[testing](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/tests/README.md) for verification scope.
+[testing](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/tests/README.md) for verification scope.

@@ -13,8 +13,8 @@ directory containing its requirements, generated artifacts and run history.
 Choose an agent harness, such as Claude Code, OpenCode, DeepSeek Harness or Codex,
 and follow its installation guide:
 
-[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.opencode/README.md) ·
-[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2557804940e659f7313c7553dd63fcd7798d1fd7/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.opencode/README.md) ·
+[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
 
 These guides cover installation, enablement, updates and platform-specific
 settings. Start a session with the plugin enabled and ask the agent to list its
