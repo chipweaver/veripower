@@ -193,7 +193,7 @@ def test_shell_result_line_is_parseable_by_the_summary(tmp_path):
     substituted, and the line handed to the real script.
     """
     sh = REGRESS.read_text()
-    m = re.search(r'echo "(RESULT [^"]+)" >>"\$regression_log"', sh)
+    m = re.search(r'echo "(RESULT [^"]+)" >"\$RUN_LOG_DIR/\$\{test_id\}\.result"', sh)
     assert m, (
         "run_vcs_regression.sh no longer echoes a RESULT line in the expected shape"
     )
