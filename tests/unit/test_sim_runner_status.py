@@ -84,7 +84,9 @@ def test_concurrent_tests_respect_job_limit_and_roster_order(tmp_path):
     (tmp_path / "env.sh").write_text("")
     (tmp_path / "tests").mkdir()
     # T5 finishes first and T1 last, so completion order differs from roster order.
-    tests = [(f"T{i}", 0.5 - 0.1 * i, "FAIL" if i == 3 else "PASS") for i in range(1, 6)]
+    tests = [
+        (f"T{i}", 0.5 - 0.1 * i, "FAIL" if i == 3 else "PASS") for i in range(1, 6)
+    ]
     (tmp_path / "tests/testlist.json").write_text(
         json.dumps(
             {
