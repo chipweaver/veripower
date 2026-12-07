@@ -19,7 +19,9 @@ COMPILE_LOG="${COMPILE_LOG:-com.log}"
 RUN_LOG_DIR="${RUN_LOG_DIR:-logs}"
 VCS_COV="${VCS_COV:--cm line+cond+branch+tgl+fsm}"
 SEED="${SEED:-$($PYTHON -c 'from random import randint; print(randint(0,99999999))')}"
+# Concurrent simulations: about 80% of the CPUs.
+SIM_JOBS="${SIM_JOBS:-$(($(nproc) * 4 / 5 > 1 ? $(nproc) * 4 / 5 : 1))}"
 
 export MODULE TOP TB_TOP PYTHON UVM_HOME
 export TESTLIST_JSON
-export SIMV COV_DB COMPILE_LOG RUN_LOG_DIR VCS_COV SEED
+export SIMV COV_DB COMPILE_LOG RUN_LOG_DIR VCS_COV SEED SIM_JOBS
