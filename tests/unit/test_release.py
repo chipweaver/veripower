@@ -244,6 +244,10 @@ def test_archives_ship_complete_runtime_and_only_selected_adapters(
             "skills/simulation/templates/infra/scripts/run_vcs_regression.sh" in names
         )
         assert "framework/references/schemas/envelope.schema.json" in names
+        assert "skills/memory-import/SKILL.md" in names
+        assert "docs/recommended-practices.md" in names
+        for harness in ("codex", "claude-code", "opencode", "dsh"):
+            assert f"skills/memory-import/references/{harness}.md" in names
         assert not any(
             name.startswith(("tests/", "assets/", ".github/", "scripts/"))
             for name in names

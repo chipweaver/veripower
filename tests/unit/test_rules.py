@@ -22,10 +22,9 @@ def test_nine_tasks_eight_declared_proofs():
 
 
 def test_skill_dir_rule_bidirectional_coverage():
-    # 缝五 measurable anchor: every task skill dir <-> a rule, both directions.
-    # Excluded: brainstorm and env-precheck (pre-pipeline, own session) and design-flow
-    # (the Orchestrator skill — it drives the kernel, it is not a scheduled rule).
-    NON_RULE_SKILLS = {"brainstorm", "env-precheck", "design-flow"}
+    # Every scheduled task skill has a rule, in both directions. Preparation,
+    # orchestration and memory import are not scheduled tasks.
+    NON_RULE_SKILLS = {"brainstorm", "env-precheck", "design-flow", "memory-import"}
     skill_dirs = {
         p.name
         for p in SKILLS_DIR.iterdir()
