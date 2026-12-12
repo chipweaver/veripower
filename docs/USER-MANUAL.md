@@ -44,6 +44,15 @@ It reports which tasks can run and what needs attention. Resolve missing
 prerequisites before running the affected work. You can prepare requirements
 while configuring the tools.
 
+### Import memory (optional)
+
+Use `memory-import` to tell the agent what to remember from your existing materials.
+You can select entire documents or specific passages, or choose from the
+[VeriPower team's recommended engineering practices](recommended-practices.md).
+
+Agents working in your workspace can retrieve and use these memories when relevant
+to a task. The current agent harness manages memory and determines its scope.
+
 ## 2. Define the task
 
 Choose an engineering workspace and provide the original requirements and references.

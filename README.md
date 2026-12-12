@@ -92,6 +92,10 @@ Work can resume across sessions, and you can set new goals after each delivery.
 The [User Guide](docs/USER-MANUAL.md) covers configuration, resuming work and
 extending a project.
 
+Use [`memory-import`](docs/USER-MANUAL.md#import-memory-optional) to help your agent
+remember content from existing documents for future tasks. You can also choose from
+[engineering practices the VeriPower team recommends](docs/recommended-practices.md).
+
 ## Documentation
 
 - [Run a chip design project](docs/USER-MANUAL.md)

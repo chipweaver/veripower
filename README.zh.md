@@ -62,6 +62,8 @@ targets:
 
 同一工程可跨会话接续开发，本次交付完成后还可继续其他目标。配置和接续方式见[用户指南](docs/USER-MANUAL.zh.md)。
 
+你可以通过 [`memory-import`](docs/USER-MANUAL.zh.md#导入记忆可选) 将已有资料中的内容导入为 agent 的记忆，供后续任务使用。VeriPower 团队也整理了一些[推荐工程实践](docs/recommended-practices.md)，可按需采用。
+
 ## 文档导航
 
 - [使用 VeriPower 开展芯片开发](docs/USER-MANUAL.zh.md)
