@@ -46,7 +46,7 @@ def test_opencode_package_background_completion_and_permissions(
     "VERIPOWER_DSH_NODE_MODULES" not in os.environ,
     reason="opt-in published DeepSeek Harness runtime probe",
 )
-def test_dsh_native_registration_prompt_and_host_decisions(
+def test_dsh_native_registration_prompt_and_post_execute_decisions(
     tmp_path, release_distribution
 ):
     modules = Path(os.environ["VERIPOWER_DSH_NODE_MODULES"])

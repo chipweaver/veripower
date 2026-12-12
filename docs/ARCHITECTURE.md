@@ -18,8 +18,8 @@ when it can run. An **orchestrating agent** requests the next action from the
 engine, arranges execution through the harness and collects results.
 
 The harness provides model interaction, context, tools and subagents, and
-enforces file and tool access permissions. Adapters connect the shared skills
-and orchestration to each host's native execution facilities. EDA programs
+enforces file and tool access permissions. Adapters connect shared skills and
+orchestration to each harness's native capabilities. EDA programs
 produce the reports and artifacts used by tasks. Engineers set the requirements
 and delegate engineering decisions.
 

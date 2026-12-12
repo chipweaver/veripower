@@ -38,8 +38,8 @@ children: `skill` loads an ID, `subagent` starts an independent background execu
 
 After a native subagent starts, the adapter adds a scheduling reminder for the
 VeriPower orchestrator. It uses the tool's completion hook; command text and stdout
-are not parsed. Host permissions remain unchanged; shared kernel and skills own
-routing and evidence.
+are not parsed. The adapter leaves OpenCode's permission settings unchanged.
+The shared kernel and skills own routing and evidence.
 
 ## Update, disable or remove
 
@@ -85,12 +85,13 @@ python -m pytest tests/unit/ tests/contracts/
 These check syntax and shared code behavior. Run the opt-in native checks with:
 
 ```bash
-VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py -k opencode
+VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k opencode
 ```
 
 They pack the plugin, load it in an isolated OpenCode server and use a scripted
 localhost provider to check skill loading, fresh child context, background
-completion, scheduling reminders and host command refusal. Set
+completion and scheduling reminders. They also verify that OpenCode blocks
+shell commands when its permission rules deny them. Set
 `VERIPOWER_OPENCODE_BIN` to select another OpenCode 2 executable.
 
 For package lifecycle checks, use an isolated installation to inspect the

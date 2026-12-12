@@ -1,9 +1,17 @@
 # Contributing to VeriPower
 
-VeriPower is a host-neutral plugin with native adapters for coding agents.
 Start with the problem and the behavior you want to change. Read the relevant
 code and try the current behavior; existing documentation and implementation can both
 be wrong and are open to revision.
+
+## Terminology
+
+VeriPower is an IC design workflow plugin. In English and Chinese, use **agent harness**
+for Codex, Claude Code, DeepSeek Harness and OpenCode. Shorten it to **harness**
+when the context is clear. An adapter connects VeriPower to a harness.
+
+The agent uses skills to perform tasks. The model provides reasoning and generation.
+The harness runs the session, manages context and tools, and enforces permissions.
 
 ## Design principles
 
@@ -14,9 +22,9 @@ be wrong and are open to revision.
   layers to preserve a design being replaced.
 - Add a field or schema only when an actual consumer needs structured data. Use prose
   for engineering judgment; do not build a parser and validator just to formalize it.
-- Keep shared capabilities in `framework/` and `skills/`. Use each platform's native
-  facilities in its adapter, and preserve each platform's capabilities. Do not reduce
-  concurrency, independent review or completion handling to a common minimum.
+- Keep shared capabilities in `framework/` and `skills/`. Use adapters to preserve
+  each harness's native support for concurrency, independent review and completion
+  handling.
 - State guidance once, close to its use. Delete stale instructions instead of adding
   exceptions around them.
 
@@ -27,7 +35,7 @@ be wrong and are open to revision.
 | Task work, instructions and EDA tools | `skills/<task>/` |
 | Scheduling, event history and artifact provenance | `framework/scripts/` |
 | Claude Code integration | `.claude-plugin/` manifests, `.claude/` implementation |
-| opencode integration | `.opencode/` |
+| OpenCode integration | `.opencode/` |
 | DeepSeek Harness integration | `.dsh/` |
 | Codex integration | `.agents/plugins/` catalog, `.codex-plugin/` implementation |
 
@@ -41,7 +49,7 @@ The [framework guide](framework/README.md) maps its files and consumers.
 Skills may link to references and scripts. They should be usable from an installed
 plugin without relying on repository instructions or the author's session memory.
 Resolve plugin files from the installed skill location (`<skill>` in shared commands),
-not the design workdir. Put platform-specific tool translation in the adapter.
+not the design workdir. Map tool calls to native operations in the adapter.
 
 Check the consumer before changing an output. Validate data that code depends on,
 and keep EDA pass/fail grounded in the tool results and the engineer's requirements.
@@ -49,8 +57,8 @@ Formatting a model's judgment as JSON does not establish its correctness.
 
 ## Development and validation
 
-For adapter updates or a new host, start with the [platform adaptation map](docs/PLATFORM-ADAPTERS.md)
-for shared responsibilities, implementation entry points and verification choices.
+For adapter changes or support for a new harness, see the [adapter guide](docs/ADAPTERS.md)
+for responsibilities, implementation entry points and verification options.
 
 Use Python 3.10 or later, with Node.js and npm for the JavaScript adapters and their
 tests. CI uses Node.js 24.
@@ -70,10 +78,8 @@ Documentation-only edits need review of facts, commands and links. Formatting is
 by [.pre-commit-config.yaml](.pre-commit-config.yaml), not a separate style checklist.
 See [tests/README.md](tests/README.md) for the available tests and commands.
 
-Test platform behavior on the platform being changed: Codex for Codex, Claude Code
-for Claude Code, and likewise for the other adapters. For shared changes, select the
-affected platform checks and report what was exercised. One platform's result does
-not establish another's behavior. The current CI jobs are in
+Test each affected harness directly, including for changes to shared behavior.
+Report which harnesses and behaviors you exercised. The current CI jobs are in
 [ci.yml](.github/workflows/ci.yml); they do not run live model or EDA experiments.
 
 Use a model experiment when the uncertainty concerns agent behavior. Give the agent
@@ -83,7 +89,7 @@ instruction can help decide whether to keep it; a baseline failure is not a prer
 for a useful regression case. Investigate a failure before adding more instructions.
 
 Distinguish a scripted runtime test, a real model run, an EDA tool run and a complete
-flow. Record the platform/model, relevant versions, task, observed outcome and limits
+flow. Record the harness, model, relevant versions, task, observed outcome and limits
 of the evidence in a concise report. If a check cannot run, say why. Keep temporary
 workdirs and raw logs out of commits; retain only evidence needed to understand or
 reproduce the result. EDA prerequisites are in [docs/eda-env.md](docs/eda-env.md).
@@ -92,7 +98,7 @@ reproduce the result. EDA prerequisites are in [docs/eda-env.md](docs/eda-env.md
 
 Use `X.Y.Z`. Routine releases increment `Z`; capability milestones increment `Y`
 and reset `Z`; a new product generation increments `X` and resets `Y` and `Z`.
-Default to a routine release. All platforms share one VeriPower version.
+Default to a routine release. All adapters share one VeriPower version.
 When releasing, keep `package.json`, `package-lock.json`, the Claude plugin and
 marketplace manifests, the Codex plugin manifest, and the version shown in both
 root READMEs consistent.

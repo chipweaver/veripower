@@ -237,7 +237,7 @@ try:
     assert (ROOT / "executed").exists() == (POLICY == "allow")
     assert any("VERIPOWER_CHILD_DONE" in json.dumps(b) for b in parent)
     print(
-        "PASS: package activation, native launch reminder, child completion and host permissions",
+        "PASS: package activation, native launch reminder, child completion and OpenCode permissions",
         flush=True,
     )
 finally:

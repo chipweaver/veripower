@@ -81,20 +81,21 @@ From a checkout:
 ```bash
 claude plugin validate . --strict
 claude plugin validate .claude-plugin/plugin.json --strict
-python -m pytest -q tests/unit/test_host_context.py tests/unit/test_dispatch_context.py
+python -m pytest -q tests/unit/test_adapter_context.py tests/unit/test_dispatch_context.py
 ```
 
 These check plugin structure and adapter logic. To exercise the native parent
 and child sessions with a scripted localhost Messages endpoint:
 
 ```bash
-VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py -k claude
+VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k claude
 ```
 
 These probes load the generated Git distribution through `--plugin-dir` and check parent/child
 context, skill loading, explicit and default background launches, foreground
-completion, launch failure, reminders, host command refusal and streaming-session
-lifetime. To check installation and lifecycle behavior, inspect the registered
+completion, launch failure, reminders and streaming-session lifetime. They also
+verify that Claude Code blocks commands when its permissions deny Bash access.
+To check installation and lifecycle behavior, inspect the registered
 scope, installed version and actual loaded copy
 in an isolated installation. See [testing](../tests/README.md) for verification scope.
 

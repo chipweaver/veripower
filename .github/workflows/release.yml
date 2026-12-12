@@ -48,7 +48,7 @@ jobs:
         run: |
           export VERIPOWER_RELEASE_OUTPUT="$RUNNER_TEMP/distributions"
           export VERIPOWER_DSH_NODE_MODULES="$(npm root --global)/@deepseek-ai/dsh/node_modules"
-          python -m pytest -q tests/unit/test_platform_runtime.py tests/unit/test_codex_runtime.py tests/unit/test_release.py
+          python -m pytest -q tests/unit/test_harness_runtime.py tests/unit/test_codex_runtime.py tests/unit/test_release.py
       - name: Publish the verified artifacts and verify public pointers
         run: |
           gh auth setup-git

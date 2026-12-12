@@ -13,19 +13,19 @@
 
 论文：[VeriPower: A Spiral Approach to Agentic Chip Design and Verification](https://arxiv.org/abs/2612.01084)。
 
-**VeriPower** 是一套面向 Coding agents 的芯片前端开发方法，以开源插件的形式提供。它组织 Coding agents 从功能要求和功耗、性能、面积（PPA）目标出发，协同推进电路设计、验证与评估，在持续迭代与优化中形成满足要求的芯片实现。
+**VeriPower** 是一套面向 coding agent 的芯片前端开发方法，以开源插件的形式提供。它组织 agent 从功能要求和功耗、性能、面积（PPA）目标出发，协同推进电路设计、验证与评估，在持续迭代与优化中形成满足要求的芯片实现。
 
 VeriPower 以**螺旋式思想**组织芯片开发的持续迭代，使设计与检验围绕共同需求协同演进：
 
 1. 通过编排 agent 与流程引擎协调芯片设计、验证和 PPA 评估等多项任务，实现独立任务的并行执行和整体开发的迭代闭环。
 2. 在制定芯片规格、设计微架构、编写 RTL 代码时，自主开展候选方案的可行性分析和实验，避免只在“看似合理”的方案内反复优化。
-3. 将原始芯片需求落实为贯穿各项任务的可执行检查，持续核查设计与修改是否满足要求，避免 Coding agent 在长时间开发中偏离目标。
+3. 将原始芯片需求落实为贯穿各项任务的可执行检查，持续核查设计与修改是否满足要求，避免 agent 在长时间开发中偏离目标。
 
 ## 快速开始
 
 ### 1. 安装与环境
 
-按所用平台的指南安装并启用 VeriPower：[Claude Code](.claude/README.md)、[OpenCode v2](.opencode/README.md)、[OpenCode v1.19.0](https://github.com/chipweaver/veripower/blob/opencode-v1/.opencode/README.md)、[DeepSeek Harness](.dsh/README.md) 或 [Codex](.codex-plugin/README.md)。开启会话，让 agent 列出 VeriPower skills，确认插件已加载。
+按所用 agent harness 的指南安装并启用 VeriPower（[Claude Code](.claude/README.md)、[OpenCode v2](.opencode/README.md)、[OpenCode v1.19.0](https://github.com/chipweaver/veripower/blob/opencode-v1/.opencode/README.md)、[DeepSeek Harness](.dsh/README.md) 或 [Codex](.codex-plugin/README.md)）。开启会话，让 agent 列出 VeriPower skills，确认插件已加载。
 
 准备 agent 使用的执行环境：
 
@@ -68,7 +68,7 @@ targets:
 - [配置与排查 EDA 环境](docs/eda-env.zh.md)
 - [理解 VeriPower 的方法与工作原理](docs/ARCHITECTURE.zh.md)
 - [修改 VeriPower 与验证改动](CONTRIBUTING.md)
-- [维护平台适配与接入新平台](docs/PLATFORM-ADAPTERS.md)
+- [维护现有适配器或将 VeriPower 接入新的 agent harness](docs/ADAPTERS.md)
 
 ## 引用
 

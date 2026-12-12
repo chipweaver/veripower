@@ -1,7 +1,7 @@
 {
   "name": "@chipweaver/veripower",
   "version": "0.2.14",
-  "description": "Host-neutral IC design workflow with native coding-agent adapters",
+  "description": "IC design workflow plugin with native adapters for agent harnesses",
   "type": "module",
   "license": "MIT",
   "dsh": {

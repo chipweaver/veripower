@@ -1,7 +1,7 @@
 # VeriPower
 
-VeriPower is a host-neutral IC design workflow plugin. This file guides development
-of the plugin repository; installed skills and adapters carry their own execution instructions.
+VeriPower is an IC design workflow plugin for agent harnesses. This file guides
+repository development. Installed skills and adapters carry their own execution instructions.
 
 ## Task references
 
@@ -11,7 +11,7 @@ of the plugin repository; installed skills and adapters carry their own executio
   for the runtime model and implementation entry points.
 - For task changes, inspect `skills/<task>/SKILL.md`, its scripts and relevant references together.
   Shared machine interfaces live in `framework/references/schemas/`.
-- For installation and platform integration, use [README.md](README.md) and the relevant adapter guide.
+- For installation and harness integration, use [README.md](README.md) and the relevant adapter guide.
 
 ## Runtime boundaries
 
@@ -21,8 +21,8 @@ of the plugin repository; installed skills and adapters carry their own executio
 - `framework/scripts/rules.py` declares task inputs, directory roots and execution placement.
   These declarations define dependencies and legal repair owners, including the failed task.
 - `skills/design-flow/SKILL.md` defines orchestration and applies the task's actual
-  authorization to decisions. Platform adapters provide native tool integration and preserve
-  host permissions.
+  authorization to decisions. Adapters connect the workflow to native tools and preserve
+  the harness's permissions.
 
 `signoff` records acceptance when the task calls for it, after checking current proofs.
 The record applies to the accepted evidence; readiness alone does not record acceptance.

@@ -2,7 +2,7 @@
 
 VERIPOWER_CODEX_TESTS=1 pytest -q tests/unit/test_codex_runtime.py
 No model/API key or EDA license is used. Approval replies apply only to the
-fixture kernel; this tests host mechanics, not model compliance or EDA quality.
+fixture kernel. These tests exercise Codex session and permission handling.
 """
 
 import json
@@ -53,7 +53,7 @@ def run_codex(
     decision="decline",
     *,
     approval_policy="on-request",
-    host_rule=None,
+    codex_rule=None,
     installed=False,
     release=None,
 ):
@@ -72,11 +72,11 @@ def run_codex(
     )
     config = tmp_path / ".codex"
     (config / "rules").mkdir(parents=True)
-    if host_rule:
+    if codex_rule:
         pattern = ["python3", str(fixture / "framework/scripts/kernel.py"), "signoff"]
-        (config / "rules/host.rules").write_text(
-            f"prefix_rule(pattern={json.dumps(pattern)}, decision={json.dumps(host_rule)}, "
-            'justification="fixture host policy")\n'
+        (config / "rules/codex.rules").write_text(
+            f"prefix_rule(pattern={json.dumps(pattern)}, decision={json.dumps(codex_rule)}, "
+            'justification="fixture Codex policy")\n'
         )
     shutil.copyfile(
         ROOT / ".codex-plugin/adapter.py", fixture / ".codex-plugin/adapter.py"
@@ -315,7 +315,7 @@ def run_codex(
 
 
 @pytest.mark.parametrize("decision", ["accept", "decline"])
-def test_host_prompt_policy_is_respected(tmp_path, decision):
+def test_codex_prompt_policy_is_respected(tmp_path, decision):
     def _response(body, number, fixture):
         if number == 1:
             return call(
@@ -327,17 +327,17 @@ def test_host_prompt_policy_is_respected(tmp_path, decision):
             )
         return message()
 
-    events, unused = run_codex(tmp_path, _response, decision, host_rule="prompt")
+    events, unused = run_codex(tmp_path, _response, decision, codex_rule="prompt")
     approvals = [
         e for e in events if e.get("method") == "item/commandExecution/requestApproval"
     ]
     assert len(approvals) == 1
-    assert "fixture host policy" in approvals[0]["params"]["reason"]
+    assert "fixture Codex policy" in approvals[0]["params"]["reason"]
     assert (tmp_path / "executed").exists() == (decision == "accept")
 
 
 @pytest.mark.parametrize(
-    "verb,host_rule,executed",
+    "verb,codex_rule,executed",
     [
         ("signoff", None, True),
         ("signoff --help", None, True),
@@ -346,8 +346,8 @@ def test_host_prompt_policy_is_respected(tmp_path, decision):
         ("signoff", "prompt", False),
     ],
 )
-def test_never_uses_host_policy_without_plugin_prompts(
-    tmp_path, verb, host_rule, executed
+def test_codex_never_policy_respects_rules_without_prompting(
+    tmp_path, verb, codex_rule, executed
 ):
     def _response(body, number, fixture):
         if number == 1:
@@ -361,7 +361,7 @@ def test_never_uses_host_policy_without_plugin_prompts(
         return message()
 
     events, unused = run_codex(
-        tmp_path, _response, approval_policy="never", host_rule=host_rule
+        tmp_path, _response, approval_policy="never", codex_rule=codex_rule
     )
     assert not [
         e for e in events if e.get("method") == "item/commandExecution/requestApproval"

@@ -6,7 +6,7 @@ Give your coding agent a workflow for chip design and verification.
 
 Version: v@VERSION@.
 
-This distribution contains the complete Python runtime and native Git plugins:
+This distribution includes the complete Python runtime and native Git plugins for two agent harnesses.
 
 - [Claude Code installation](.claude/README.md)
 - [Codex installation](.codex-plugin/README.md)
@@ -18,4 +18,4 @@ in the [EDA environment guide](docs/eda-env.md).
 See the [User Guide](docs/USER-MANUAL.md) to start or resume a design project.
 Source commit and version are recorded in [release.json](release.json).
 
-[Source and other platforms](https://github.com/chipweaver/veripower) · [MIT License](LICENSE)
+[Source and other agent harnesses](https://github.com/chipweaver/veripower) · [MIT License](LICENSE)

@@ -120,5 +120,4 @@ python -m pytest -q tests/unit/test_release.py -k native_installation_lifecycle
 
 Verify npm `latest`, the Git `release` branch,
 installed versions and paths, skills, context and lifecycle behavior. A release is
-complete only after these checks pass. Installation commands remain in the platform
-guides.
+complete only after these checks pass. See each harness's installation guide for commands.

@@ -93,7 +93,7 @@ Git 与 npm 分属两次事务，部分失败后用相同源码和产物重跑�
 
 ## 复验公开安装
 
-发布后，workflow 通过四个平台的公开入口重复原生安装检查。
+发布后，workflow 通过四个 agent harness 的公开入口重复原生安装检查。
 本机首次发布后，执行：
 
 ```bash
@@ -103,4 +103,4 @@ python -m pytest -q tests/unit/test_release.py -k native_installation_lifecycle
 ```
 
 核对 npm `latest`、Git `release` 分支、实际安装版本与路径、技能、上下文和生命周期行为。
-通过后才算发布完成。安装命令由各平台指南维护。
+通过后才算发布完成。安装命令见各 harness 的安装指南。

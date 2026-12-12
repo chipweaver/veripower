@@ -70,7 +70,7 @@ If removal interrupted a flow, restore the bundle and resume the session to
 collect the outstanding work.
 
 Profiles with hot reload enabled apply watched configuration changes while
-running. Follow the host's restart prompt; restart profiles without hot reload
+running. Follow DSH's restart prompt. Restart profiles without hot reload
 after changes.
 
 To disable the adapter, add this entry to the profile's `cordis.patch.yml` list:
@@ -89,7 +89,7 @@ dsh --profile web --dump-config
 ```
 
 The composed configuration should include `veripower-dsh`. In a running session,
-check skill loading, background completion and host permissions. After uninstalling,
+check skill loading, background completion and DSH permissions. After uninstalling,
 a new session should expose neither VeriPower skills nor its tool mapping.
 
 From a VeriPower checkout, `node --check .dsh/plugins/veripower.js` checks syntax.
@@ -97,7 +97,7 @@ The native component probe uses the installed DSH packages:
 
 ```bash
 VERIPOWER_DSH_NODE_MODULES=/path/to/dsh/node_modules \
-  python -m pytest -q tests/unit/test_platform_runtime.py -k dsh
+  python -m pytest -q tests/unit/test_harness_runtime.py -k dsh
 ```
 
 Use the package directory for the DSH release being checked. This probe verifies

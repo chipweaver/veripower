@@ -35,10 +35,10 @@ requirements guiding every iteration:
 
 ### 1. Install and check tools
 
-Install and enable VeriPower using your platform's guide:
-[Claude Code](.claude/README.md), [OpenCode v2](.opencode/README.md),
+Install and enable VeriPower by following the guide for your agent harness
+([Claude Code](.claude/README.md), [OpenCode v2](.opencode/README.md),
 [OpenCode v1.19.0](https://github.com/chipweaver/veripower/blob/opencode-v1/.opencode/README.md),
-[DeepSeek Harness](.dsh/README.md) or [Codex](.codex-plugin/README.md).
+[DeepSeek Harness](.dsh/README.md) or [Codex](.codex-plugin/README.md)).
 Start a session and ask the agent to list the VeriPower skills to confirm that
 the plugin loaded.
 
@@ -98,7 +98,7 @@ extending a project.
 - [Set up and troubleshoot EDA tools](docs/eda-env.md)
 - [How VeriPower works](docs/ARCHITECTURE.md)
 - [Develop and test VeriPower](CONTRIBUTING.md)
-- [Maintain or add a platform adapter](docs/PLATFORM-ADAPTERS.md)
+- [Maintain existing adapters or add support for a new agent harness](docs/ADAPTERS.md)
 
 ## Citation
 

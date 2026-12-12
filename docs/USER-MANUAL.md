@@ -16,8 +16,8 @@ and follow its installation guide:
 [Claude Code](../.claude/README.md) · [OpenCode](../.opencode/README.md) ·
 [DeepSeek Harness](../.dsh/README.md) · [Codex](../.codex-plugin/README.md)
 
-These guides cover installation, enablement, updates and platform-specific
-settings. Start a session with the plugin enabled and ask the agent to list its
+These guides cover installation, enablement, updates and settings specific to each
+harness. Start a session with the plugin enabled and ask the agent to list its
 VeriPower skills to check that it loaded.
 
 The flow's scripts require Python 3.10 or later and the packages in

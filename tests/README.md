@@ -2,7 +2,7 @@
 
 Choose tests by the behavior a change could affect. Contribution guidance lives in
 [CONTRIBUTING.md](../CONTRIBUTING.md#development-and-validation).
-The [platform adaptation map](../docs/PLATFORM-ADAPTERS.md) connects these checks
+The [adapter guide](../docs/ADAPTERS.md) connects these checks
 to the adapter implementations and shared workflow responsibilities.
 
 | Location | Purpose |
@@ -36,7 +36,7 @@ a run.
 
 ## Native runtime checks
 
-These opt-in checks exercise host mechanics through installed CLIs or runtime
+These opt-in checks exercise agent harnesses through installed CLIs or runtime
 packages. See the [release guide](../docs/RELEASING.md) for the validation baseline.
 
 For Codex:
@@ -54,14 +54,14 @@ the adapter's verification scope.
 OpenCode 2 native checks use a packed plugin and a scripted localhost provider:
 
 ```bash
-VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py -k opencode
+VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k opencode
 ```
 
 Set `VERIPOWER_OPENCODE_BIN` when using a separate OpenCode 2 binary. These checks
-cover installed skills, fresh child context, background completion, scheduling reminders
-and host command refusal.
+cover installed skills, fresh child context, background completion and scheduling
+reminders. They verify that OpenCode enforces its shell permission rules.
 
-DeepSeek native checks use published 0.2.2-rc.5 packages;
+DeepSeek Harness native checks use published 0.2.2-rc.5 packages;
 set `VERIPOWER_DSH_NODE_MODULES` to their `node_modules` directory and run the same
 file with `-k dsh`. They cover skill registration, scoped prompt assembly and native
 post-execution decisions through the native tool executor.
@@ -69,11 +69,11 @@ The deferred context passes through the current session-format writer.
 
 Claude Code uses a scripted localhost Messages endpoint to check parent/child
 skill loading, explicit/default background launches, foreground completion,
-failed launches, scheduling reminders, host command refusal and streaming-session
-lifetime:
+failed launches, scheduling reminders and streaming-session lifetime. The denial
+case verifies that Claude Code blocks commands when Bash access is denied.
 
 ```bash
-VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py -k claude
+VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k claude
 ```
 
 ## Distribution and installation checks
@@ -81,7 +81,7 @@ VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_platform_runtime.py
 `unit/test_release.py` exercises the actual Git and npm archives, reproducible
 generation from a selected commit, installed CLI execution outside the checkout,
 immutable Git release refs and partial-publication retries. Native installation
-and lifecycle checks require all four host CLIs and pnpm, and are opt-in:
+and lifecycle checks require all four harness CLIs and pnpm, and are opt-in:
 
 ```bash
 VERIPOWER_INSTALL_TESTS=1 python -m pytest -q tests/unit/test_release.py
@@ -95,23 +95,22 @@ packaged directories.
 Before publication, Claude Code and Codex install from a local Git server with
 the full source on its default branch and the generated payload on `release`.
 This exercises branch selection and actual marketplace upgrades. Payload checks
-separate host-owned Git and install metadata from the published files.
+distinguish published files from Git and installation metadata managed by the harness.
 
 DSH and OpenCode install real tarballs from a local npm protocol
 endpoint. Their lifecycle checks advertise later patch and version-range-breaking
 releases and verify the installed version and payload. DSH gets a fresh test
-metadata cache between simulated releases; its profile stays installed. All four
-hosts check updates, disable, enable, removal and reinstallation, inspecting
-registrations and installed revisions. After publication, public CLI checks use
+metadata cache between simulated releases; its profile stays installed. For each
+harness, the tests check updates, disablement, re-enablement, removal and
+reinstallation by inspecting registrations and installed revisions. After publication, public CLI checks use
 `VERIPOWER_PUBLIC_INSTALL=1`; see the [release guide](../docs/RELEASING.md) for the
 full command.
 
 ## Experiments
 
 Model and EDA experiments are manual checks outside the default pytest run.
-Scripted providers test host mechanics; model judgment and EDA quality need
-their own experiments. Use the target platform for platform claims, and report
-unrun checks explicitly.
+Scripted providers exercise harness behavior. Use separate experiments for model
+judgment and EDA quality. Verify each harness directly and report unrun checks.
 
 Add targeted checks for affected behavior that existing tests do not exercise.
 Execution and recovery checks may involve concurrent tasks, delegated review,

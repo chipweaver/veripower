@@ -4,7 +4,7 @@
 
 ## Validation
 
-<!-- Relevant checks and outcomes, including anything unverified. For platform or
+<!-- Relevant checks and outcomes, including anything unverified. For agent harness or
 EDA experiments, name what actually ran and the scope it establishes. -->
 
 <!-- Closes #ISSUE -->

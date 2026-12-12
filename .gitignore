@@ -25,7 +25,7 @@ docs/superpowers/
 # Defect retrospectives are point-in-time working notes kept out of VCS
 docs/retrospective/
 
-# Platform experiment records stay local
+# Agent harness experiment records stay local
 docs/validation/
 
 # Design notes + their measurement harnesses: working notes for one change, kept local

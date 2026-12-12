@@ -6,11 +6,11 @@
 
 ## 1. 准备环境
 
-选择 agent harness，例如 Claude Code、OpenCode、DeepSeek Harness 或 Codex，按对应的平台指南安装：
+选择 agent harness，例如 Claude Code、OpenCode、DeepSeek Harness 或 Codex，按相应指南安装：
 
 [Claude Code](../.claude/README.md) · [OpenCode](../.opencode/README.md) · [DeepSeek Harness](../.dsh/README.md) · [Codex](../.codex-plugin/README.md)
 
-平台指南说明安装、启用、更新及专用配置。启用插件后开启会话，让 agent 列出可用的 VeriPower skills，确认已加载。
+各指南介绍安装、启用、更新及专用配置。启用插件后开启会话，让 agent 列出可用的 VeriPower skills，确认已加载。
 
 流程脚本需要 Python 3.10 或更高版本，以及 [requirements.txt](../requirements.txt) 中列出的依赖。将依赖安装到 agent 使用的 Python 环境中。在源码仓库目录下可执行：
 

@@ -43,12 +43,13 @@ the workdir and identifies the executor; it does not start that executor.
 | `execution` | Start the work |
 |---|---|
 | `main-thread` | Invoke the returned skill in this conversation, acting as that task's executor. |
-| `subagent` | Render [the task prompt](../../framework/references/prompts/task-subagent.md.tpl) with the accepted workspace and returned rule, skill and workdir; launch an independent background executor with that prompt through the host adapter. |
+| `subagent` | Render [the task prompt](../../framework/references/prompts/task-subagent.md.tpl) with the accepted workspace and returned rule, skill and workdir; launch an independent background executor with that prompt through the adapter. |
 
-Skill names are bare task names. The host adapter supplies native skill loading and delegation.
+Skill names are bare task names. The adapter maps skill loading and delegation to the
+native tools of the current agent harness.
 
 After launching a background executor, query `decide` again so other ready work can proceed.
-Confirm executor exit through the host before waking or reaping its run; a result file or `YIELD`
+Confirm executor exit through the harness before waking or reaping its run; a result file or `YIELD`
 does not establish exit. Once it exits, pass `--wake <rule>:<run>` to `decide`, including when it
 left no result. Carry out the returned action:
 
@@ -67,7 +68,8 @@ A failed CLI operation remains incomplete until its reported cause is resolved.
 
 Follow the user's actual authorization. For a reserved decision, present the specific choice,
 evidence and unresolved issues, then wait. Within explicit delegation, decide and act in scope.
-A refusal remains binding. Host execution permission is separate from decision authorization.
+A refusal remains binding. Execution permissions from the harness are separate from authorization
+to make engineering decisions.
 For `diagnose` and `signoff`, `--provenance` identifies the decision maker and authorization;
 `--reason` gives the engineering grounds.
 

@@ -322,7 +322,7 @@ try:
     else:
         assert not errors, errors
     print(
-        f"PASS: native context, skills, launch reminder, completion and host permissions ({MODE})",
+        f"PASS: native context, skills, launch reminder, completion and Claude Code permissions ({MODE})",
         flush=True,
     )
 finally:

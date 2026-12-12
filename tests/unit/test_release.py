@@ -103,7 +103,7 @@ def package_registry(release_distribution, release_source, tmp_path):
                         "name": builder.PACKAGE,
                         "dist-tags": {"latest": latest[0]},
                         "versions": versions,
-                        # These fixtures exercise update semantics, not host release-age policies.
+                        # Use older timestamps to isolate update behavior from release-age checks.
                         "time": {
                             version: "2020-01-01T00:00:00.000Z" for version in versions
                         },
@@ -233,7 +233,7 @@ def git_marketplace(release_distribution, release_source, tmp_path):
         worker.join(timeout=5)
 
 
-def test_archives_ship_complete_runtime_and_only_selected_platforms(
+def test_archives_ship_complete_runtime_and_only_selected_adapters(
     release_distribution, release_source
 ):
     output, manifest = release_distribution
@@ -372,10 +372,10 @@ def test_extracted_runtime_runs_outside_checkout(
     assert result.returncode == 0, result.stdout + result.stderr
     assert "specification" in result.stdout
     if channel == "git":
-        for host in (".claude", ".codex-plugin"):
+        for adapter_dir in (".claude", ".codex-plugin"):
             for event in ("SessionStart", "SubagentStart"):
                 result = subprocess.run(
-                    [sys.executable, str(installed / host / "adapter.py")],
+                    [sys.executable, str(installed / adapter_dir / "adapter.py")],
                     input=json.dumps({"hook_event_name": event}),
                     cwd=workspace,
                     env=env,
@@ -716,8 +716,10 @@ def test_github_creates_only_a_confirmed_missing_release(
     os.environ.get("VERIPOWER_INSTALL_TESTS") != "1",
     reason="opt-in isolated native installation checks",
 )
-@pytest.mark.parametrize("host", ["claude", "codex", "dsh", "opencode"])
-def test_native_installation_lifecycle(release_distribution, tmp_path, host, request):
+@pytest.mark.parametrize("harness", ["claude", "codex", "dsh", "opencode"])
+def test_native_installation_lifecycle(
+    release_distribution, tmp_path, harness, request
+):
     public = os.environ.get("VERIPOWER_PUBLIC_INSTALL") == "1"
     output, manifest = release_distribution
     workspace = tmp_path / "engineering"
@@ -729,14 +731,14 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         "codex": "CODEX_HOME",
         "dsh": "DSH_HOME",
         "opencode": "OPENCODE_CONFIG_DIR",
-    }[host]
+    }[harness]
     env = {**os.environ, variable: str(config)}
     registry_args = []
-    if host in ("dsh", "opencode") and not public:
+    if harness in ("dsh", "opencode") and not public:
         registry, add_version = request.getfixturevalue("package_registry")
         env["npm_config_registry"] = registry
         registry_args = [f"--registry={registry}"]
-    if host == "opencode":
+    if harness == "opencode":
         for key in (
             "XDG_CONFIG_HOME",
             "XDG_DATA_HOME",
@@ -756,7 +758,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
     )
 
     expected_git_manifest = manifest
-    if host in ("claude", "codex") and not public:
+    if harness in ("claude", "codex") and not public:
         marketplace_url, add_git_version = request.getfixturevalue("git_marketplace")
 
     def prepare_update():
@@ -770,7 +772,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
 
     def cli(*args):
         result = subprocess.run(
-            [host, *args],
+            [harness, *args],
             cwd=workspace,
             env=env,
             capture_output=True,
@@ -780,7 +782,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         assert result.returncode == 0, result.stdout + result.stderr
         return result.stdout
 
-    if host == "claude":
+    if harness == "claude":
         marketplace = (
             "chipweaver/veripower#release" if public else marketplace_url + "#release"
         )
@@ -828,7 +830,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
             ]
         )
         cli("plugin", "install", "veripower@chipweaver")
-    elif host == "codex":
+    elif harness == "codex":
         marketplace = (
             ["chipweaver/veripower", "--ref", "release"]
             if public
@@ -881,7 +883,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         cli("plugin", "remove", "veripower@chipweaver", "--json")
         assert not json.loads(cli("plugin", "list", "--json"))["installed"]
         cli("plugin", "add", "veripower@chipweaver", "--json")
-    elif host == "dsh":
+    elif harness == "dsh":
         package = builder.PACKAGE
         cli("plugin", "--profile", "web", "add", package, *registry_args)
         profile = config / "profiles/web"
@@ -930,7 +932,7 @@ def test_native_installation_lifecycle(release_distribution, tmp_path, host, req
         endpoint = f"http://127.0.0.1:{port}"
         log = (tmp_path / "server.log").open("w")
         server = subprocess.Popen(
-            [host, "serve", "--hostname", "127.0.0.1", "--port", str(port)],
+            [harness, "serve", "--hostname", "127.0.0.1", "--port", str(port)],
             cwd=workspace,
             env=env,
             stdout=log,

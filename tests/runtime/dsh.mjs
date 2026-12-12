@@ -34,17 +34,17 @@ try {
   async execute() {return {kind: 'activation', name: 'fixture-review'};},
  }));
  for (const kind of ['accept', 'block']) {
-  const dispose = ctx.on('tools/post-execute', () => ({kind, ...kind === 'block' ? {feedback: [{type: 'text', text: 'host refusal'}]} : {}}));
+  const dispose = ctx.on('tools/post-execute', () => ({kind, ...kind === 'block' ? {feedback: [{type: 'text', text: 'DSH refusal'}]} : {}}));
   const batch = await ctx.tools.execute({calls: [{type: 'tool-call', name: 'subagent', arguments: '{}', id: kind}], signal: new AbortController().signal});
   const result = batch.results[0].result;
   assert.equal(result.isError, kind === 'block');
   if (kind === 'accept') assert.deepEqual(result.value, {kind: 'activation', name: 'fixture-review'});
-  else assert.equal(result.content[0].text, 'host refusal');
+  else assert.equal(result.content[0].text, 'DSH refusal');
   const context = batch.additionalContexts[0];
   assert.ok(context.content[0].text.includes('kernel.py decide'));
   releasedV4SessionFormatCodec.encodeEvent({type: 'agent/inbox/spliced', seq: 0, time: Date.now(), data: {target: 'next-step', start: 0, inserted: [context]}});
   releasedV4SessionFormatCodec.encodeEvent({type: 'user/message', seq: 1, time: Date.now(), data: context});
   dispose();
  }
- console.log('PASS: native skills, scoped prompt, background-launch context and host decisions');
+ console.log('PASS: native skills, scoped prompt, background-launch context and DSH post-execution decisions');
 } finally {await ctx.fiber.dispose();}

@@ -6,7 +6,7 @@ Give your coding agent a workflow for chip design and verification.
 
 Version: v@VERSION@.
 
-This package contains the complete Python runtime and JavaScript adapters:
+This package includes the complete Python runtime and JavaScript adapters for two agent harnesses.
 
 - [DeepSeek Harness CLI installation](.dsh/README.md), including `dsh web`
 - [OpenCode v2 installation](.opencode/README.md)

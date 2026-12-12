@@ -1,4 +1,4 @@
-"""Release fixtures share one build across artifact and native-host checks."""
+"""Release fixtures share one build across artifact and native harness checks."""
 
 import os
 import shutil

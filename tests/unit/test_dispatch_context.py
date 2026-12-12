@@ -44,9 +44,9 @@ await plugin.setup({
  tool: {async hook(name, cb) { assert.equal(name,'execute.after'); after=cb; }},
 });
 const cases = [
- {tool:'subagent',status:'completed',result:{output:{sessionID:'child',status:'running',output:'host text'},content:[{type:'text',text:'host text'},{type:'file',uri:'file:///fixture',mime:'text/plain'}],metadata:{sessionID:'child',status:'running'}}},
- {tool:'subagent',status:'completed',result:{output:{sessionID:'child',status:'running',output:'host text'},content:'host text'}},
- {tool:'subagent',status:'error',error:{message:'host denied'}},
+ {tool:'subagent',status:'completed',result:{output:{sessionID:'child',status:'running',output:'tool output'},content:[{type:'text',text:'tool output'},{type:'file',uri:'file:///fixture',mime:'text/plain'}],metadata:{sessionID:'child',status:'running'}}},
+ {tool:'subagent',status:'completed',result:{output:{sessionID:'child',status:'running',output:'tool output'},content:'tool output'}},
+ {tool:'subagent',status:'error',error:{message:'OpenCode denied the subagent launch'}},
  {tool:'shell',status:'completed',result:{output:'plain stdout',content:[{type:'text',text:'plain stdout'}]}},
 ];
 for (const event of cases) {
@@ -76,7 +76,7 @@ for (const event of cases) {
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is unavailable")
-def test_deepseek_launch_context_preserves_the_host_decision():
+def test_dsh_launch_context_preserves_post_execute_decisions():
     # Only the two external imports are substituted. Native SDK integration is
     # checked separately; this test exercises the shipped adapter's callback.
     program = r"""
@@ -111,10 +111,10 @@ const hook = handlers['tools/post-execute'];
 for (const kind of ['accept','block']) {
   for (const [name,result,expected] of [
     ['subagent',{isError:false,value:{kind:'activation',name:'review'},content:[{type:'text',text:'started subagent review'}]},true],
-    ['subagent',{isError:true,error:{message:'host denied'},content:[{type:'text',text:'host denied'}]},false],
+    ['subagent',{isError:true,error:{message:'DSH denied the subagent launch'},content:[{type:'text',text:'DSH denied the subagent launch'}]},false],
     ['bash',{isError:false,value:'plain stdout',content:[{type:'text',text:'plain stdout'}]},false],
   ]) {
-    const downstream={kind,feedback:[{type:'text',text:'host policy'}],additionalContexts:[{role:'user',content:[{type:'text',text:'existing context'}]}]};
+    const downstream={kind,feedback:[{type:'text',text:'DSH policy'}],additionalContexts:[{role:'user',content:[{type:'text',text:'existing context'}]}]};
     const original=structuredClone(downstream);
     const originalResult=structuredClone(result);
     const output=await hook({name,arguments:{prompt:'self-contained task'}},result,async()=>downstream);

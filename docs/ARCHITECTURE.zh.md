@@ -13,7 +13,7 @@ VeriPower 是一套面向 coding agent 的芯片前端开发方法，以插件�
 通过 harness 安排执行并收取结果。
 
 Harness 提供模型交互、上下文、工具和子 agent，并管理文件访问与工具执行权限。
-适配器将共享 skills 和编排接入各宿主的原生能力。EDA 工具作为外部程序运行，产生报告和成果。
+适配器将共享 skills 和编排接入各 harness 的原生能力。EDA 工具作为外部程序运行，产生报告和成果。
 工程师明确需求，并授权 agent 作出相应的工程决定。
 
 <!-- Reused unchanged from the VeriPower paper. -->

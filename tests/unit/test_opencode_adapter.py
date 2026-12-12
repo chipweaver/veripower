@@ -1,4 +1,4 @@
-"""Plugin integration preserves the host's permission configuration."""
+"""Plugin integration preserves OpenCode's permission configuration."""
 
 import json
 import shutil
