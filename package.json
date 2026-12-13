@@ -1,6 +1,6 @@
 {
   "name": "@chipweaver/veripower",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "description": "IC design workflow plugin with native adapters for agent harnesses",
   "type": "module",
   "license": "MIT",
