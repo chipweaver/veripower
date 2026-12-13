@@ -6,11 +6,11 @@
 
 ## 1. 准备环境
 
-选择 agent harness，例如 Claude Code、OpenCode、DeepSeek Harness 或 Codex，按对应的平台指南安装：
+选择 agent harness，例如 Claude Code、OpenCode、DeepSeek Harness 或 Codex，按相应指南安装：
 
-[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.opencode/README.md) · [DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/.opencode/README.md) · [DeepSeek Harness](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
 
-平台指南说明安装、启用、更新及专用配置。启用插件后开启会话，让 agent 列出可用的 VeriPower skills，确认已加载。
+各指南介绍安装、启用、更新及专用配置。启用插件后开启会话，让 agent 列出可用的 VeriPower skills，确认已加载。
 
 流程脚本需要 Python 3.10 或更高版本，以及 [requirements.txt](../requirements.txt) 中列出的依赖。将依赖安装到 agent 使用的 Python 环境中。在源码仓库目录下可执行：
 
@@ -25,6 +25,12 @@ python3 -m pip install -r requirements.txt
 > 使用 env-precheck skill，检查功能验证、综合及其必要前置所需的环境。
 
 该检查确认工具是否可用，并通过小型任务检查许可证与实际执行情况，报告哪些任务可以运行、哪些问题需要处理。运行相关任务前，先解决报告中的环境问题。配置工具期间可以先准备需求。
+
+### 导入记忆（可选）
+
+使用 `memory-import` 时，告诉 agent 你希望它记住哪些内容。你可以指定已有资料中的整份文档或部分段落，也可以选择采用 [VeriPower 团队推荐的工程实践](recommended-practices.md)。
+
+导入后，workspace 中的 agent 可以按任务需要查阅和使用这些记忆。当前 agent harness 负责管理记忆并决定其作用范围。
 
 ## 2. 明确任务
 

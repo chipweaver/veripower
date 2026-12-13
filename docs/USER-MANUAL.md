@@ -13,11 +13,11 @@ directory containing its requirements, generated artifacts and run history.
 Choose an agent harness, such as Claude Code, OpenCode, DeepSeek Harness or Codex,
 and follow its installation guide:
 
-[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.opencode/README.md) ·
-[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/.opencode/README.md) ·
+[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
 
-These guides cover installation, enablement, updates and platform-specific
-settings. Start a session with the plugin enabled and ask the agent to list its
+These guides cover installation, enablement, updates and settings specific to each
+harness. Start a session with the plugin enabled and ask the agent to list its
 VeriPower skills to check that it loaded.
 
 The flow's scripts require Python 3.10 or later and the packages in
@@ -43,6 +43,15 @@ The check probes tool availability and runs small license and execution checks.
 It reports which tasks can run and what needs attention. Resolve missing
 prerequisites before running the affected work. You can prepare requirements
 while configuring the tools.
+
+### Import memory (optional)
+
+Use `memory-import` to tell the agent what to remember from your existing materials.
+You can select entire documents or specific passages, or choose from the
+[VeriPower team's recommended engineering practices](recommended-practices.md).
+
+Agents working in your workspace can retrieve and use these memories when relevant
+to a task. The current agent harness manages memory and determines its scope.
 
 ## 2. Define the task
 

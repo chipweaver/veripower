@@ -81,7 +81,7 @@ VERIPOWER_CODEX_TESTS=1 pytest -q tests/unit/test_codex_runtime.py
 ```
 
 The native tests use Codex App Server and a scripted localhost Responses endpoint. They check
-host permission acceptance/rejection, ordinary help/execution without plugin prompts, and fresh
+Codex permission approvals and denials, ordinary help/execution without plugin prompts, and fresh
 subagent context, post-launch reminders and parent waiting. Permission probes use fixture
 hooks. The installed-plugin probe loads the generated distribution through its native
 marketplace and checks that installation leaves hooks untrusted.
@@ -89,4 +89,4 @@ marketplace and checks that installation leaves hooks untrusted.
 For installation and lifecycle checks, use an isolated Codex configuration to
 check the registered source, installed files and version, discovered hooks and
 their trust status, and the effects of update, disable and removal. See
-[testing](https://github.com/chipweaver/veripower/blob/2cafeef7f4205a289e5213cac877eee4df454997/tests/README.md) for verification scope.
+[testing](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/tests/README.md) for verification scope.
