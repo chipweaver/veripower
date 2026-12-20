@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SkillRegistry from '@deepseek-ai/dsh-skill';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools';
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native';
+import * as nativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import { createScope } from '@deepseek-ai/dsh-scope';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -11,9 +13,11 @@ import { releasedV4SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v3
 const adapter = await import(pathToFileURL(createRequire(process.argv[2]).resolve('@chipweaver/veripower/dsh')).href);
 const ctx = new Context();
 await ctx.plugin(SkillRegistry);
+await ctx.plugin(PersistedSessionDataService);
+await ctx.plugin(SessionProjectionRegistry);
 await ctx.plugin(SystemPrompt);
 await ctx.plugin(ToolRuntime);
-await ctx.plugin(NativeExecutor);
+await ctx.plugin(nativeToolRegistry);
 await ctx.plugin(adapter);
 
 try {

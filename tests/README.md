@@ -61,10 +61,10 @@ Set `VERIPOWER_OPENCODE_BIN` when using a separate OpenCode 2 binary. These chec
 cover installed skills, fresh child context, background completion and scheduling
 reminders. They verify that OpenCode enforces its shell permission rules.
 
-DeepSeek Harness native checks use published 0.2.2-rc.5 packages;
-set `VERIPOWER_DSH_NODE_MODULES` to their `node_modules` directory and run the same
+DeepSeek Harness native checks use the published 0.3.0-rc.4 packages.
+Set `VERIPOWER_DSH_NODE_MODULES` to their `node_modules` directory and run the same
 file with `-k dsh`. They cover skill registration, scoped prompt assembly and native
-post-execution decisions through the native tool executor.
+post-execution decisions through the native tool registry and execution pipeline.
 The deferred context passes through the current session-format writer.
 
 Claude Code uses a scripted localhost Messages endpoint to check parent/child
