@@ -43,10 +43,8 @@ and the generated products using [tests](../tests/README.md). Acceptance covers:
    and reinstall. Collect active executors before update/removal and check fresh
    sessions afterwards. Installation does not grant hook trust or command permissions.
 
-The validation baseline is Linux, Python 3.10+, Node.js 24.24.0, Claude Code 2.1.332,
-Codex CLI 0.173.0, DSH CLI 0.3.0-rc.4 with pnpm 11.21.0, and OpenCode 2.4.4.
-Record actual versions when changing it. Test setup and evidence limits are in the
-[testing guide](../tests/README.md).
+The [release workflow](../.github/workflows/release.yml) defines the runner and
+tool versions. Record any differences when validating locally.
 
 ## First publication and publisher setup
 

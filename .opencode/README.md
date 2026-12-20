@@ -1,7 +1,7 @@
 # VeriPower on OpenCode
 
 The adapter uses OpenCode 2's native plugin API, skills, background subagents and
-completion notifications. The native checks below were exercised with OpenCode 2.4.4.
+completion notifications.
 
 ## Install
 
@@ -41,6 +41,8 @@ VeriPower orchestrator. It uses the tool's completion hook; command text and std
 are not parsed. The adapter leaves OpenCode's permission settings unchanged.
 The shared kernel and skills own routing and evidence.
 
+To test a local checkout, see the [OpenCode v2 checks](../tests/README.md#opencode-v2).
+
 ## Update, disable or remove
 
 Collect active task executors before updating or removing the plugin.
@@ -73,27 +75,3 @@ For a local plugin, remove its configured path or remove it from the discovery
 directory, according to how it was loaded. Check a fresh session after disabling
 or removing the plugin: VeriPower skills should be absent. Downloaded package
 files can remain cached after removal.
-
-## Check
-
-```bash
-npm ci
-node --check .opencode/plugins/veripower/server.js
-python -m pytest tests/unit/ tests/contracts/
-```
-
-These check syntax and shared code behavior. Run the opt-in native checks with:
-
-```bash
-VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k opencode
-```
-
-They pack the plugin, load it in an isolated OpenCode server and use a scripted
-localhost provider to check skill loading, fresh child context, background
-completion and scheduling reminders. They also verify that OpenCode blocks
-shell commands when its permission rules deny them. Set
-`VERIPOWER_OPENCODE_BIN` to select another OpenCode 2 executable.
-
-For package lifecycle checks, use an isolated installation to inspect the
-configured target, active plugin, loaded revision and disable/removal behavior.
-See [testing](../tests/README.md) for verification scope.

@@ -36,45 +36,61 @@ a run.
 
 ## Native runtime checks
 
-These opt-in checks exercise agent harnesses through installed CLIs or runtime
-packages. See the [release guide](../docs/RELEASING.md) for the validation baseline.
+Run these opt-in checks from a checkout with the CLI or runtime packages installed.
+The [release workflow](../.github/workflows/release.yml) pins the versions used for
+release validation. The scripted providers run locally without model credentials.
 
-For Codex:
+### Claude Code
+
+```bash
+claude plugin validate . --strict
+claude plugin validate .claude-plugin/plugin.json --strict
+python -m pytest -q tests/unit/test_adapter_context.py tests/unit/test_dispatch_context.py
+VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k claude
+```
+
+The runtime probe loads the Git distribution with `--plugin-dir` and uses a scripted
+Messages endpoint. It checks parent and child skills, explicit and default background
+launches, foreground completion, failed launches, reminders, Bash denial and
+streaming session lifetime.
+
+### Codex
 
 ```bash
 VERIPOWER_CODEX_TESTS=1 python -m pytest -q tests/unit/test_codex_runtime.py
 ```
 
-These use a local Codex app-server and a scripted Responses endpoint. Permission
-probes use fixture hooks. The installed-plugin probe loads the generated distribution through its native
-marketplace and checks that installation leaves hooks untrusted. Hook trust bypass
-is limited to the test session. See [Codex setup](../.codex-plugin/README.md) for
-the adapter's verification scope.
+A local Codex app-server and scripted Responses endpoint exercise independent child
+context, launch reminders and parent waiting. Fixture hooks test command approvals
+and denials under Codex's permission rules.
+The marketplace test verifies that installing the plugin leaves its hooks untrusted.
+The hook trust override applies only to the test session.
 
-OpenCode 2 native checks use a packed plugin and a scripted localhost provider:
+### OpenCode v2
 
 ```bash
+node --check .opencode/plugins/veripower/server.js
 VERIPOWER_OPENCODE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k opencode
 ```
 
-Set `VERIPOWER_OPENCODE_BIN` when using a separate OpenCode 2 binary. These checks
-cover installed skills, fresh child context, background completion and scheduling
-reminders. They verify that OpenCode enforces its shell permission rules.
+Set `VERIPOWER_OPENCODE_BIN` to select a separate OpenCode 2 binary. An isolated
+server loads the packed plugin and uses a scripted provider to check skills,
+independent child context, background completion, reminders and shell permissions.
 
-DeepSeek Harness native checks use the published 0.3.0-rc.4 packages.
-Set `VERIPOWER_DSH_NODE_MODULES` to their `node_modules` directory and run the same
-file with `-k dsh`. They cover skill registration, scoped prompt assembly and native
-post-execution decisions through the native tool registry and execution pipeline.
-The deferred context passes through the current session-format writer.
+### DeepSeek Harness
 
-Claude Code uses a scripted localhost Messages endpoint to check parent/child
-skill loading, explicit/default background launches, foreground completion,
-failed launches, scheduling reminders and streaming-session lifetime. The denial
-case verifies that Claude Code blocks commands when Bash access is denied.
+Set `VERIPOWER_DSH_NODE_MODULES` to the `node_modules` directory of the DSH version
+pinned in the release workflow. This example assumes a global npm installation.
 
 ```bash
-VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k claude
+node --check .dsh/plugins/veripower.js
+VERIPOWER_DSH_NODE_MODULES="$(npm root --global)/@deepseek-ai/dsh/node_modules" \
+  python -m pytest -q tests/unit/test_harness_runtime.py -k dsh
 ```
+
+The component probe checks skill registration, scoped prompts, post-execution
+decisions and session encoding of deferred context. It uses a fixture subagent
+tool. Verify background execution and reload in a running [DSH profile](../.dsh/README.md).
 
 ## Distribution and installation checks
 

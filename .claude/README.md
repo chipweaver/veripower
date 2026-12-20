@@ -1,8 +1,6 @@
 # VeriPower on Claude Code
 
-VeriPower uses Claude Code's native plugin discovery, skills and subagents. The
-shared design flow lives in `framework/` and `skills/`; Claude Code supplies native execution tools.
-This integration was checked with Claude Code 2.1.332.
+VeriPower uses Claude Code's native plugin discovery, skills and subagents.
 
 ## Install
 
@@ -38,12 +36,15 @@ execution in the main conversation or a background subagent and collects
 the results through the kernel.
 
 When Agent reports a background launch, [the adapter hooks](hooks.json) add a
-scheduling reminder to its result. They use the native launch status and preserve
-the tool output; Claude Code controls execution permissions.
+scheduling reminder to its result. Claude Code controls execution permissions.
+The files `.claude/settings.json`, `.claude/CLAUDE.md` and `.claude/hooks/`
+configure development sessions in this repository.
 
 For programmatic runs with long background work, keep a streaming-input session
 open until its executors finish. Closing stdin starts Claude Code's bounded
 background wait; see the native [session lifecycle](https://code.claude.com/docs/en/headless#background-tasks-at-exit).
+
+To test a local checkout, see the [Claude Code checks](../tests/README.md#claude-code).
 
 ## Update or remove
 
@@ -73,32 +74,3 @@ claude plugin uninstall veripower@chipweaver
 Use `claude plugin disable veripower@chipweaver` and
 `claude plugin enable veripower@chipweaver` to toggle it without uninstalling. Check a new session after
 either operation. Uninstall removes registration; Claude Code may retain cached files.
-
-## Check the integration
-
-From a checkout:
-
-```bash
-claude plugin validate . --strict
-claude plugin validate .claude-plugin/plugin.json --strict
-python -m pytest -q tests/unit/test_adapter_context.py tests/unit/test_dispatch_context.py
-```
-
-These check plugin structure and adapter logic. To exercise the native parent
-and child sessions with a scripted localhost Messages endpoint:
-
-```bash
-VERIPOWER_CLAUDE_TESTS=1 python -m pytest -q tests/unit/test_harness_runtime.py -k claude
-```
-
-These probes load the generated Git distribution through `--plugin-dir` and check parent/child
-context, skill loading, explicit and default background launches, foreground
-completion, launch failure, reminders and streaming-session lifetime. They also
-verify that Claude Code blocks commands when its permissions deny Bash access.
-To check installation and lifecycle behavior, inspect the registered
-scope, installed version and actual loaded copy
-in an isolated installation. See [testing](../tests/README.md) for verification scope.
-
-`hooks.json` configures installed plugin execution. `settings.json`, `CLAUDE.md` and
-`hooks/` configure development sessions in this repository; installing the plugin does
-not activate those project settings in another workspace.

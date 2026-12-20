@@ -9,7 +9,6 @@ VeriPower requires DSH 0.2.2-rc.2 or later for `wait_agent` in the default subag
 tools. DSH checks the peer dependency ranges in [package.json](../package.json)
 when installing and loading the bundle.
 
-The release checks use DSH 0.3.0-rc.4, Node.js 24.24.0 and pnpm 11.21.0.
 The CLI requires `pnpm` on `PATH`. Install and run VeriPower in the same profile.
 The examples use `web`.
 
@@ -26,7 +25,7 @@ dsh web
 ```
 
 `web` provides an interactive entry point. For SDK sessions, see the
-[native SDK guide](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/packages/sdk/server/README.md).
+[native SDK guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/sdk/server/README.md).
 
 In the chosen profile, ask the agent to list VeriPower skills. With reviewed
 requirements at `{workspace_dir}/intent/brainstorm.md`, run `design-flow` for the
@@ -34,9 +33,9 @@ workspace's absolute path. If requirements need discussion, use `brainstorm` in 
 separate session first. See the [User Guide](../docs/USER-MANUAL.md) for the task
 workflow and the [EDA environment guide](../docs/eda-env.md) for execution prerequisites.
 
-The [bundle guide](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/docs/user/develop/basic/publish.md)
-and [CLI reference](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.4/apps/cli/README.md)
-describe profile installation and layer ordering for this release.
+The [bundle guide](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/develop/basic/publish.md)
+and [CLI reference](https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md)
+describe profile installation and layer ordering.
 
 ## Runtime behavior
 
@@ -96,17 +95,4 @@ The composed configuration should include `veripower-dsh`. In a running session,
 check skill loading, background completion and DSH permissions. After uninstalling,
 a new session should expose neither VeriPower skills nor its tool mapping.
 
-From a VeriPower checkout, `node --check .dsh/plugins/veripower.js` checks syntax.
-The native component probe uses the installed DSH packages:
-
-```bash
-VERIPOWER_DSH_NODE_MODULES=/path/to/dsh/node_modules \
-  python -m pytest -q tests/unit/test_harness_runtime.py -k dsh
-```
-
-Use the release checks' DSH version for this probe. It verifies skill registration,
-scoped prompt assembly, native tool decisions and deferred context encoding.
-Check profile installation, reload and background execution through the composed
-configuration and a running profile.
-See [testing](../tests/README.md) for the distinction between runtime, model and
-EDA evidence.
+To test a local checkout, see the [DeepSeek Harness checks](../tests/README.md#deepseek-harness).

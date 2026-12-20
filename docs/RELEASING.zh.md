@@ -37,9 +37,8 @@ Python 运行依赖放在 `requirements.txt`，仓库测试与 lint 依赖放在
 3. 隔离配置下的原生安装、实际版本升级、禁用、启用、移除和重装。
    更新、移除前收集活动执行器，之后检查新会话；安装不授予 hook 信任或命令权限。
 
-验证基线为 Linux、Python 3.10+、Node.js 24.24.0、Claude Code 2.1.332、Codex CLI 0.173.0、
-DSH CLI 0.3.0-rc.4 与 pnpm 11.21.0，以及 OpenCode 2.4.4。调整时记录实际测试版本。
-测试配置与证据范围见[测试说明](../tests/README.md)。
+[发布工作流](../.github/workflows/release.yml) 指定运行环境和工具版本。
+本地验证时如有差异，请记录实际使用的环境和版本。
 
 ## 首次发布与发布身份配置
 
