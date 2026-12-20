@@ -6,7 +6,7 @@
 </p>
 
 <div align="center">
-  <video src="https://github.com/user-attachments/assets/525f15ce-0342-4168-9f14-da2cd57a3921" controls></video>
+  <video src="https://github.com/user-attachments/assets/1309b1e3-6c11-461c-a76a-8f7d544b0fc4" controls></video>
 </div>
 
 [English](README.md) | 中文
