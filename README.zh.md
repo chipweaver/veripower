@@ -4,7 +4,7 @@
 
 Give your coding agent a workflow for chip design and verification.
 
-版本：v0.2.15。
+版本：v0.2.16。
 
 本产物包含完整的 Python 运行文件，以及以下两个 agent harness 的原生 Git 插件。
 

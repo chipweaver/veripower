@@ -2,7 +2,6 @@
 
 The adapter supplies installed paths and translates the shared skills' tool calls to native
 subagents and shell execution.
-The command and lifecycle behavior described here was checked with Codex CLI 0.173.0.
 
 ## Install
 
@@ -72,21 +71,3 @@ The [adapter](adapter.py) supplies execution mappings through SessionStart and
 SubagentStart. After a native `spawn_agent` succeeds, PostToolUse adds a scheduling
 reminder for a VeriPower task executor. See the official [plugin packaging](https://developers.openai.com/plugins/build/plugins)
 and [hooks](https://learn.chatgpt.com/docs/hooks) documentation for those interfaces.
-
-## Verification
-
-```bash
-pytest tests/unit/ tests/contracts/
-VERIPOWER_CODEX_TESTS=1 pytest -q tests/unit/test_codex_runtime.py
-```
-
-The native tests use Codex App Server and a scripted localhost Responses endpoint. They check
-Codex permission approvals and denials, ordinary help/execution without plugin prompts, and fresh
-subagent context, post-launch reminders and parent waiting. Permission probes use fixture
-hooks. The installed-plugin probe loads the generated distribution through its native
-marketplace and checks that installation leaves hooks untrusted.
-
-For installation and lifecycle checks, use an isolated Codex configuration to
-check the registered source, installed files and version, discovered hooks and
-their trust status, and the effects of update, disable and removal. See
-[testing](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/tests/README.md) for verification scope.

@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 Give your coding agent a workflow for chip design and verification.
 
-Version: v0.2.15.
+Version: v0.2.16.
 
 This distribution includes the complete Python runtime and native Git plugins for two agent harnesses.
 

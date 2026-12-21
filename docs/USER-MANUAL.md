@@ -10,14 +10,11 @@ directory containing its requirements, generated artifacts and run history.
 
 ## 1. Prepare the environment
 
-Choose an agent harness, such as Claude Code, OpenCode, DeepSeek Harness or Codex,
-and follow its installation guide:
+Follow the installation guide for your agent harness.
 
-[Claude Code](../.claude/README.md) · [OpenCode](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/.opencode/README.md) ·
-[DeepSeek Harness](https://github.com/chipweaver/veripower/blob/956740970578be25fc61fe5d8e5b310433af6e7b/.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code][claude] · [OpenCode][opencode] · [DeepSeek Harness][dsh] · [Codex][codex]
 
-These guides cover installation, enablement, updates and settings specific to each
-harness. Start a session with the plugin enabled and ask the agent to list its
+Start a session with the plugin enabled and ask the agent to list its
 VeriPower skills to check that it loaded.
 
 The flow's scripts require Python 3.10 or later and the packages in
@@ -55,41 +52,63 @@ to a task. The current agent harness manages memory and determines its scope.
 
 ## 2. Define the task
 
-Choose an engineering workspace and provide the original requirements and references.
-You can ask the agent to organize them in the following layout, or prepare the files yourself:
+### Prepare the workspace
+
+Choose a workspace and put the requirements and supporting files in `intent/`.
+You can prepare the files yourself or ask the agent to organize them.
 
 ```text
 workspace_dir/
+├── AGENTS.md            Project instructions (optional)
+├── CODING_RULES.md      Coding rules (optional)
 └── intent/
-    ├── brainstorm.md
-    └── ...                 Reference models, register maps or other reference materials
+    ├── brainstorm.md    Original requirements
+    └── ...              Reference models, register maps and other inputs
 ```
 
-The input filename `intent/brainstorm.md` is fixed. You can place an existing
-specification there using its own format. Include:
+Write the requirements in `intent/brainstorm.md`. You can keep the format of an
+existing specification. Cover the following points.
 
 - Required behavior, interfaces, clocks and resets.
 - Timing, area, power and coverage targets, with units and applicable conditions.
 - The role of each reference, including any existing RTL or tests.
 - Open design choices, decisions you delegate, and targets intentionally left unconstrained.
 
-Copy the reference files into `intent/` and cite them from the requirements.
-Files elsewhere are not automatically included as original input. A symbolic
-link does not track changes to its target's contents, so copy authoritative
-material rather than relying on a link to an external file.
+Cite each reference in the requirements and copy the file into `intent/` so
+the flow can track changes to its contents. For symbolic links, the flow
+tracks only the target path.
 
-If you need help establishing the requirements, use the `brainstorm` skill in a
-separate session:
+If the requirements are still taking shape, start a separate session and ask
+the agent to help refine them.
 
 > Run the brainstorm skill for {workspace_dir}. Use the supplied requirements and references to establish the design task.
 
-Review the resulting `intent/brainstorm.md` and its referenced material before
-starting the flow. An existing suitable specification can be used directly;
-`brainstorm` is one way to prepare it. Existing RTL and tests can be supplied as
-references, but placing them in the workspace does not register completed tasks.
+Review `intent/brainstorm.md` and its references before starting the flow.
+Supplying existing RTL or tests as references does not mark any task as complete.
 
-Choose what you want this task to deliver. You can describe the goal to the agent
-or provide a declaration such as:
+### Configure project coding rules (optional)
+
+Your agent harness reads project instructions from a file such as `AGENTS.md`
+or `CLAUDE.md` at the workspace root. To apply your team's guide to RTL and
+verification code, add this line and point the link to your guide.
+
+```markdown
+Read and follow the applicable sections of the [project coding rules](CODING_RULES.md) when writing or reviewing code.
+```
+
+To use the [lowRISC Verilog Coding Style Guide](https://github.com/lowRISC/style-guides/blob/9c15ff5dce23eef969e00ab3715153967419eadd/VerilogCodingStyle.md),
+run the following command from the workspace root. It saves the guide as
+`CODING_RULES.md`, matching the link above.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lowRISC/style-guides/9c15ff5dce23eef969e00ab3715153967419eadd/VerilogCodingStyle.md \
+  -o CODING_RULES.md
+```
+
+### Choose deliverables
+
+Tell the agent what you want to accomplish or supply a declaration file.
+This example requests functional verification and synthesis.
 
 ```yaml
 workspace: ./projects/fifo
@@ -98,31 +117,29 @@ targets:
   - synthesis
 ```
 
-`workspace` identifies the engineering directory. You can choose a new location
-or use an existing project with its materials, results and history. Relative
-paths are resolved from the declaration's directory. Changing this value selects
-a different directory; moving a project requires moving its files.
+`workspace` points to a new or existing project. Relative paths resolve from
+the directory containing the declaration. If you move the project directory,
+update `workspace` only if the old path no longer points to it.
 
-`targets` names the task conclusions you need, not an execution sequence.
-The [task table](#4-review-and-save-results) lists the available names and their
-deliverables. The engine determines execution order and includes prerequisite
-work and checks: synthesis, for example, requires lint/CDC as well as specification
-and RTL. The original requirements govern the engineering work.
+Use `targets` to specify which tasks must have valid results for this delivery.
+The [task table](#4-review-and-save-results) lists the available targets and
+their deliverables. The engine schedules work in dependency order, reuses valid
+results and runs any outstanding prerequisites. For example, synthesis requires
+a specification, RTL and a passing lint/CDC result.
 
-The declaration's filename is your choice. Ask the agent to use your file, or
-let it create and submit one from your request. Goals are saved in the workspace;
-edits to the declaration take effect when the agent submits it again. Keep the
-current goals until the delivery is complete, then select the next delivery as
-described in [continuing a project](#5-continue-or-revise-a-project).
+You can name the declaration file yourself or ask the agent to create one.
+The workspace stores the goals when the agent submits the declaration. Edits
+take effect on resubmission. Keep the goals fixed until the current delivery
+is complete, then [select the next delivery](#5-continue-or-revise-a-project).
 
-State which engineering decisions you reserve and whether the task needs a
-recorded acceptance. The agent proceeds within your authorization and asks for
-information or decisions it needs from you. The harness controls tool execution
-permissions.
+Tell the agent which decisions need your approval and whether to record formal
+acceptance. The agent works within that authority and asks for input as needed.
+The harness controls tool permissions.
 
 ## 3. Run and follow the work
 
-Start a new session with VeriPower enabled and ask:
+Launch your agent harness from the workspace root to load the project instructions.
+In a new session with VeriPower enabled, ask the agent to start the flow.
 
 > Run the design-flow skill for {workspace_dir}, using the original requirements and references I provided. Complete functional verification and synthesis for this task.
 
@@ -261,4 +278,10 @@ reconciles outstanding work and reuses passing results whose recorded inputs and
 outputs still match. Reopening a session does not require a new target selection.
 
 For the method and coordination mechanisms behind these operations, see
-[Architecture](ARCHITECTURE.md).
+[Architecture][architecture].
+
+[claude]: ../.claude/README.md
+[opencode]: https://github.com/chipweaver/veripower/blob/7ad637cb554ef610518e7a0d9b3e4d0a24c8e78e/.opencode/README.md
+[dsh]: https://github.com/chipweaver/veripower/blob/7ad637cb554ef610518e7a0d9b3e4d0a24c8e78e/.dsh/README.md
+[codex]: ../.codex-plugin/README.md
+[architecture]: https://github.com/chipweaver/veripower/blob/7ad637cb554ef610518e7a0d9b3e4d0a24c8e78e/docs/ARCHITECTURE.md
