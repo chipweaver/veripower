@@ -2,98 +2,80 @@
 
 [English](RELEASING.md)
 
-VeriPower 从同一源码提交和版本生成两类产物：
-
-- Git `release` 分支包含 Claude Code、Codex 的完整插件及各自的原生 marketplace，
-  用 `plugin-vX.Y.Z` 保留每次生成的文件树。
-- 公开 npm 包 `@chipweaver/veripower` 包含 DSH CLI bundle（包括 `dsh web`）和
-  OpenCode v2 适配器。本次范围不含 DSH Desktop。
-
-源码标签为 `vX.Y.Z`。GitHub Release 保留两个归档和 `manifest.json`，记录源码提交、
-版本、文件哈希、可执行权限及 npm integrity。插件提交仅保留生成文件树的历史，
-与源码历史分开。
-
-## 生成与验证
-
-按[版本规范](../CONTRIBUTING.md#versioning)更新版本、提交发布输入，选定该提交：
-
-```bash
-python scripts/build.py build --ref <source-commit> --output /tmp/veripower-distributions
-python scripts/build.py verify /tmp/veripower-distributions
-```
-
-使用尚不存在的输出目录。生成器通过临时 detached Git worktree 读取源码，创建
-`git/`、`npm/`、两个归档和 `manifest.json`。[files.json](../scripts/files.json)
-是唯一运行文件清单，包含完整技能与框架资源，再按渠道加入适配器。
-源码 npm 包为 private；生成器创建可发布包及其明确的 `files` 列表，用户安装时无需构建。
-Python 运行依赖放在 `requirements.txt`，仓库测试与 lint 依赖放在 `requirements-dev.txt`。
-
-按 [CONTRIBUTING](../CONTRIBUTING.md#development-and-validation) 检查源码，
-按[测试说明](../tests/README.md)检查生成产物，验收包括：
-
-1. 运行文件与引用完整、适配器正确，版本、来源、可执行权限一致，无根目录开发材料。
-2. 在 checkout 外运行解压后的框架 CLI；核对已安装技能集合、父子上下文、完成通知，
-   以及原生权限允许/拒绝行为。
-3. 隔离配置下的原生安装、实际版本升级、禁用、启用、移除和重装。
-   更新、移除前收集活动执行器，之后检查新会话；安装不授予 hook 信任或命令权限。
-
-[发布工作流](../.github/workflows/release.yml) 指定运行环境和工具版本。
-本地验证时如有差异，请记录实际使用的环境和版本。
-
-## 首次发布与发布身份配置
-
-新 npm 包需要先由已认证的维护者完成本机首次发布，随后才能配置 Trusted Publisher。
-创建或加入 npm 的 `chipweaver` 组织，取得包发布权限。验证邮箱、启用 2FA，
-并在发布机器上执行 `npm login`。
-
-完成上述生成与验证后，将 checkout 切换到记录的源码提交，再对已验证输出执行：
-
-```bash
-npm_config_browser=false python scripts/publish.py /tmp/veripower-distributions
-```
-
-在浏览器中完成命令给出的认证链接。`browser=false` 输出链接，不在发布机器上启动浏览器。
-发布器创建 npm 版本、Git 引用和 GitHub Release；npm 发布目标是生成产物。
-
-包创建后，为它配置 npm Trusted Publisher：
-
-| 字段 | 值 |
-|---|---|
-| GitHub owner / repository | `chipweaver` / `veripower` |
-| Workflow filename | `release.yml` |
-| Allowed action | 直接 `npm publish` |
-
-使用 GitHub 托管 runner、`id-token: write`、Node.js 24 和 npm 11.5.1+。
-OIDC 无需保存发布 token，公开仓库的公开包会自动生成来源证明。
-账号配置见 [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)。
-用后续新版本验证 OIDC；复用已发布版本会跳过 `npm publish`，不能证明 OIDC 已生效。
-
 ## 日常发布
 
-[Release workflow](../.github/workflows/release.yml) 必须存在于仓库默认分支，
-才能手动触发。配置 Trusted Publishing 后，在 Run workflow 中选择已审阅的源码分支
-或不可变的源码标签，也可执行：
+按[版本规范](../CONTRIBUTING.md#versioning)更新版本号，提交改动并完成审阅。
+在 GitHub Actions 中打开 [Release 工作流](../.github/workflows/release.yml)，
+选择 **Run workflow**，指定已审阅的源码分支或标签。也可以用 GitHub CLI 触发发布。
 
 ```bash
 gh workflow run release.yml --ref <source-branch-or-tag>
 ```
 
-Workflow 生成、验证并发布两类产物。GitHub 在触发时记录事件 SHA，检出、构建和
-npm 来源证明使用同一提交。要发布某个确定的已审阅提交，选择指向它的不可变源码标签。
+工作流使用触发时分支或标签所指向的提交。若要锁定已经审阅的版本，建议使用不可变的源码标签。
 普通推送不会触发发布。
 
-## 重跑未完成的发布
+两个分发包使用同一份源码和同一个版本号。构建和验证通过后，工作流按下表顺序发布。
 
-npm 接受发布后，发布器等待扫描完成、版本可用，再核对下载的 tarball 并推进 Git 引用；
-Git 分支和插件标签一起更新。
-Git 与 npm 分属两次事务，部分失败后用相同源码和产物重跑。已存在且一致的版本和
-归档会被复用，内容冲突或查询失败则中止。版本引用保持不变，稳定发布指针向前推进。
-重跑同一次 workflow run 会沿用原始事件 SHA。
+| 发布位置 | 发布内容 |
+|---|---|
+| npm | `@chipweaver/veripower` 适用于 DeepSeek Harness CLI（含 `dsh web`，不含 DSH Desktop）及 OpenCode v2。`latest` 指向本次版本。 |
+| Git | `release` 分支提供 Claude Code 和 Codex 插件及各自的 marketplace。`plugin-vX.Y.Z` 标记插件提交，`vX.Y.Z` 标记源码提交。 |
+| GitHub Release | 保存两个归档和 `manifest.json`，可据此核对源码提交、版本、文件哈希、可执行权限和 npm 完整性校验值。 |
 
-## 复验公开安装
+最后，工作流会通过四个 agent harness 的公开入口安装插件，核对版本、安装路径和文件，
+并验证更新、禁用、重新启用、移除和重装。所有检查通过后，发布才算完成。
 
-发布后，workflow 通过四个 agent harness 的公开入口重复原生安装检查。
-本机首次发布后，执行：
+## 发布中断后重试
+
+排除故障后，在 GitHub Actions 中打开失败的运行记录，选择 **Re-run all jobs**，
+沿用原来的源码提交。本地重试时，使用原提交和已验证的构建产物。
+
+如果 npm 已发布新版本，但 Git 或 GitHub Release 尚未更新，可以直接重试。
+脚本会复用内容一致的版本和附件，核对下载的 npm 包和 `latest` 指向的版本，
+再一并更新 `release` 分支和插件标签。若远端查询失败或内容不一致，脚本会停止发布。
+请核对远端状态，保持已发布的版本标签不变。
+
+## 在本地构建和验证
+
+切换到待验证的源码提交，在仓库根目录执行以下命令。请为本次构建指定一个尚不存在的输出目录。
+
+```bash
+python -m pip install -r requirements.txt -r requirements-dev.txt
+npm ci --ignore-scripts
+python scripts/build.py build --ref HEAD --output /tmp/veripower-distributions
+python scripts/build.py verify /tmp/veripower-distributions
+```
+
+[分发清单](../scripts/files.json)列出两个渠道共用的文件和各自的适配器。
+构建脚本从指定提交读取文件，生成 `git/`、`npm/`、两个归档和 `manifest.json`。
+`verify` 对照 `manifest.json` 核验归档和输出目录。
+
+按[开发指南](../CONTRIBUTING.md#development-and-validation)检查源码。
+验证分发包时，先将环境变量 `VERIPOWER_RELEASE_OUTPUT` 设为本次构建的输出目录，
+再按[测试说明](../tests/README.md#distribution-and-installation-checks)执行检查。
+若本地工具版本与[发布工作流](../.github/workflows/release.yml)不同，请记录实际版本。
+
+- 核对版本号、源码提交、运行文件、可执行权限和适配器。用户指南应直接链接到包内的安装指南，
+  其他平台的安装指南和架构文档则链接到 GitHub 上对应的源码提交。
+- 在源码目录之外运行解包后的框架 CLI。检查各平台加载的技能、主会话与子任务的上下文、
+  完成通知，以及工具调用获准和被拒绝时的行为。
+- 在隔离环境中测试安装和版本升级。更新或移除插件前，等正在执行的任务结束并收取结果。
+  用新会话检查插件状态、钩子信任设置和命令权限。
+
+## 首次发布 npm 包
+
+首次发布时，请使用在 npm 的 `chipweaver` 组织中有发布权限的账户。验证邮箱并启用双重认证后，
+在本地执行 `npm login`。确认你可以用 Git 推送分支和标签，并用 GitHub CLI 创建 GitHub Release。
+
+完成本地验证后，确认 `HEAD` 与 `manifest.json` 中的源码提交一致。
+发布脚本使用输出目录中的 npm 归档。若需要在浏览器中授权，打开终端打印的网址即可。
+
+```bash
+npm_config_browser=false python scripts/publish.py /tmp/veripower-distributions
+```
+
+本地发布后，手动执行与工作流相同的公开安装检查。
 
 ```bash
 VERIPOWER_RELEASE_OUTPUT=/tmp/veripower-distributions \
@@ -101,5 +83,19 @@ VERIPOWER_INSTALL_TESTS=1 VERIPOWER_PUBLIC_INSTALL=1 \
 python -m pytest -q tests/unit/test_release.py -k native_installation_lifecycle
 ```
 
-核对 npm `latest`、Git `release` 分支、实际安装版本与路径、技能、上下文和生命周期行为。
-通过后才算发布完成。安装命令见各 harness 的安装指南。
+### 为后续发布配置 Trusted Publisher
+
+npm 要求新配置在两天内成功发布一次，建议等下一个版本准备就绪后再配置。
+在 npm 包设置中选择 GitHub Actions，按 [npm 的配置说明](https://docs.npmjs.com/trusted-publishers/)填写以下信息。
+
+| 设置 | 值 |
+|---|---|
+| GitHub 组织和仓库 | `chipweaver` / `veripower` |
+| 工作流文件名 | `release.yml` |
+| 允许的操作 | 允许直接执行 `npm publish` |
+
+默认分支上需有该工作流，才能手动触发。工作流使用 GitHub 托管的 runner 和
+`id-token: write` 权限，通过 OIDC 向 npm 认证，无需保存长期发布令牌。
+npm 会为从公开仓库发布的公开包自动生成来源证明。
+
+请用新版本验证 OIDC 认证。重试已发布的版本时，脚本会跳过 `npm publish`。

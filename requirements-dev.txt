@@ -1,4 +1,5 @@
-# Dev tooling for VeriPower. Install: pip install -r requirements-dev.txt
+# Build and development tools for VeriPower. Install: pip install -r requirements-dev.txt
 # pre-commit delivers ruff + shellcheck + shfmt via pinned hooks (no system installs).
+markdown-it-py>=4,<5
 pre-commit
 pytest

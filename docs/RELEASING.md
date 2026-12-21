@@ -2,113 +2,98 @@
 
 [中文版](RELEASING.zh.md)
 
-VeriPower builds two distributions from one source commit and version:
-
-- The `release` Git branch contains complete Claude Code and Codex plugins and
-  their native marketplaces. `plugin-vX.Y.Z` retains each generated tree.
-- The public npm package `@chipweaver/veripower` contains the DSH CLI bundle
-  (including `dsh web`) and OpenCode v2 adapter. DSH Desktop is outside this scope.
-
-The source tag is `vX.Y.Z`. GitHub Releases retain both archives and
-`manifest.json`, with the source commit, version, file hashes, executable bits and
-npm integrity. Plugin commits form a history of generated trees, separate from
-source history.
-
-## Build and validate
-
-Update versions according to [versioning](../CONTRIBUTING.md#versioning), then
-commit the inputs and select that commit:
-
-```bash
-python scripts/build.py build --ref <source-commit> --output /tmp/veripower-distributions
-python scripts/build.py verify /tmp/veripower-distributions
-```
-
-Use a new output directory. The builder reads a detached Git worktree and creates
-`git/`, `npm/`, two archives and `manifest.json`. [files.json](../scripts/files.json)
-is the sole runtime file list. It includes complete skills and framework resources,
-then adds each channel's adapters. The source npm package is private; the builder
-generates the publishable package and its explicit `files` list. Users do not build
-files during installation. Runtime Python dependencies are in `requirements.txt`;
-repository testing and lint dependencies are in `requirements-dev.txt`.
-
-Check the source using [CONTRIBUTING](../CONTRIBUTING.md#development-and-validation)
-and the generated products using [tests](../tests/README.md). Acceptance covers:
-
-1. Complete runtime files and references, selected adapters, consistent versions
-   and source identity, executable permissions, and absence of root development files.
-2. Extracted framework CLI execution outside the checkout; installed skill sets,
-   parent/child context, completion, and native permission acceptance/refusal.
-3. Isolated native installation, actual version upgrades, disable, enable, removal
-   and reinstall. Collect active executors before update/removal and check fresh
-   sessions afterwards. Installation does not grant hook trust or command permissions.
-
-The [release workflow](../.github/workflows/release.yml) defines the runner and
-tool versions. Record any differences when validating locally.
-
-## First publication and publisher setup
-
-A new npm package needs an authenticated local first publish before its Trusted
-Publisher can be configured. Create or join the npm `chipweaver` organization with
-package publishing rights. Verify your email, enable 2FA and run `npm login` on the
-publishing machine.
-
-After completing the build and validation above, check out the recorded source
-commit and run the publisher against the validated output:
-
-```bash
-npm_config_browser=false python scripts/publish.py /tmp/veripower-distributions
-```
-
-Complete any authentication URL in your browser. `browser=false` prints the URL
-without trying to launch a browser on the publishing machine. The publisher creates
-the npm version, Git refs and GitHub Release; the source directory itself is not
-the npm publication target.
-
-After the package exists, configure its npm Trusted Publisher:
-
-| Field | Value |
-|---|---|
-| GitHub owner / repository | `chipweaver` / `veripower` |
-| Workflow filename | `release.yml` |
-| Allowed action | Direct `npm publish` |
-
-Use GitHub-hosted runners, `id-token: write`, Node.js 24 and npm 11.5.1+.
-OIDC needs no stored publishing token and generates provenance for public packages
-from public repositories. Follow [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
-for account setup. Verify OIDC with a subsequent new version: reusing an already
-published version skips `npm publish` and does not prove OIDC works.
-
 ## Routine releases
 
-The [Release workflow](../.github/workflows/release.yml) must exist on the
-repository's default branch to be manually dispatchable. With Trusted Publishing
-configured, select the reviewed source branch or an immutable source tag in the
-Run workflow selector, or use:
+[Bump the version](../CONTRIBUTING.md#versioning), commit the changes and have
+the release reviewed. In GitHub Actions, open the [Release workflow](../.github/workflows/release.yml),
+choose **Run workflow** and select the reviewed source branch or tag. You can
+also start the release with the GitHub CLI.
 
 ```bash
 gh workflow run release.yml --ref <source-branch-or-tag>
 ```
 
-The workflow builds, validates and publishes both distributions. GitHub records
-the event SHA when dispatching; checkout, builds and npm provenance use that same
-commit. To release a specific reviewed commit, select an immutable source tag
-pointing to it. Ordinary pushes do not publish.
+The branch or tag resolves to a commit when you start the workflow. Use an
+immutable tag to pin the release to the exact commit you reviewed.
+Ordinary pushes do not publish.
+
+Both distributions share one source commit and version. Once the builds and
+tests pass, the workflow publishes them in this order.
+
+| Destination | What to expect |
+|---|---|
+| npm | `latest` selects the new version of `@chipweaver/veripower` for the DeepSeek Harness CLI (including `dsh web`, excluding DSH Desktop) and OpenCode v2. |
+| Git | The `release` branch carries the Claude Code and Codex plugins and their marketplaces. The tag `plugin-vX.Y.Z` identifies the generated plugin commit and `vX.Y.Z` identifies the source commit. |
+| GitHub Release | Both archives and `manifest.json` are attached. The manifest records the source commit, version, file hashes, executable bits and npm integrity value. |
+
+The final workflow step installs the plugins from their public entry points in
+all four agent harnesses. It checks installed versions, paths and files, then
+exercises updates, disabling, re-enabling, removal and reinstallation. The
+release is complete when these checks pass.
 
 ## Retry a partial release
 
-After npm accepts a publish, the publisher waits for the version to become
-available after npm's scan, then verifies the downloaded tarball before advancing
-Git refs. The Git branch and plugin tag update together. Git and npm are separate
-transactions, so retry a partial release with the same source and artifacts.
-Matching versions and assets are reused; content conflicts and query failures stop publication.
-Keep version refs immutable and stable pointers moving forward. Re-running the
-same workflow run retains its original event SHA.
+Once you have resolved the failure, open the failed run in GitHub Actions and
+choose **Re-run all jobs** to use the original commit. For a local retry, use
+the same commit and verified artifacts.
 
-## Verify public installation
+A version can appear on npm before Git and GitHub Release are up to date.
+The publisher verifies the downloaded npm tarball and checks `latest` before
+updating the `release` branch and plugin tag together. It reuses matching
+versions and assets. If a remote query fails or published content differs,
+publication stops. Check the remote state and keep version tags immutable.
 
-After publication, the workflow repeats native installation checks through all
-four public entry points. For the local first publish, run:
+## Build and validate locally
+
+Check out the commit you want to test. Run these commands from the repository
+root with an output directory that does not yet exist.
+
+```bash
+python -m pip install -r requirements.txt -r requirements-dev.txt
+npm ci --ignore-scripts
+python scripts/build.py build --ref HEAD --output /tmp/veripower-distributions
+python scripts/build.py verify /tmp/veripower-distributions
+```
+
+The [distribution file list](../scripts/files.json) selects shared files and
+channel-specific adapters from the requested commit. The builder produces
+`git/`, `npm/`, two archives and `manifest.json`. The `verify` command checks the
+archives and output trees against the manifest.
+
+Run the [source checks](../CONTRIBUTING.md#development-and-validation), then
+export `VERIPOWER_RELEASE_OUTPUT` with the path to the output directory for the
+[distribution and installation checks](../tests/README.md#distribution-and-installation-checks).
+Use the tool versions in the [release workflow](../.github/workflows/release.yml)
+and record any local differences.
+
+- Check the version, source commit, runtime files, executable bits and adapters.
+  In the user guide, links to bundled installation guides should stay local.
+  Links to other platforms and the architecture guide should open the
+  corresponding source revision on GitHub.
+- Run the extracted framework CLI outside the checkout. Check skill loading,
+  parent and child context, completion notifications, and both allowed and
+  denied tool calls.
+- Test installation and upgrades in isolation. Let active executors finish and
+  collect their results before updating or removing a plugin. Check plugin
+  state, hook trust and command permissions in a fresh session.
+
+## First npm publication
+
+To create the npm package, publish locally from an account with publishing
+rights in the `chipweaver` organization. Verify your npm email address, enable
+two-factor authentication and run `npm login`. Check that you can push branches
+and tags with Git and create a GitHub Release with the GitHub CLI.
+
+After local validation, check that `HEAD` matches the source commit recorded
+in `manifest.json`. The publisher uploads the verified npm tarball from
+the output directory. If npm requests browser authentication, open the URL it
+prints.
+
+```bash
+npm_config_browser=false python scripts/publish.py /tmp/veripower-distributions
+```
+
+After publishing locally, run the public installation checks.
 
 ```bash
 VERIPOWER_RELEASE_OUTPUT=/tmp/veripower-distributions \
@@ -116,6 +101,25 @@ VERIPOWER_INSTALL_TESTS=1 VERIPOWER_PUBLIC_INSTALL=1 \
 python -m pytest -q tests/unit/test_release.py -k native_installation_lifecycle
 ```
 
-Verify npm `latest`, the Git `release` branch,
-installed versions and paths, skills, context and lifecycle behavior. A release is
-complete only after these checks pass. See each harness's installation guide for commands.
+### Set up trusted publishing for subsequent releases
+
+Set up the publisher when the next version is ready. npm requires the first
+successful trusted publish within two days of configuration.
+
+In the npm package settings, select GitHub Actions as the
+[trusted publisher](https://docs.npmjs.com/trusted-publishers/) and enter
+these values.
+
+| Setting | Value |
+|---|---|
+| GitHub owner and repository | `chipweaver` / `veripower` |
+| Workflow filename | `release.yml` |
+| Allowed action | Direct `npm publish` |
+
+Manual dispatch requires the workflow on the default branch. The workflow
+runs on a GitHub-hosted runner and uses `id-token: write` to authenticate to
+npm via OIDC without a stored publishing token. npm automatically generates
+provenance for public packages published from public repositories.
+
+Verify OIDC with a new version. The publisher skips `npm publish` when
+retrying a version already on npm.

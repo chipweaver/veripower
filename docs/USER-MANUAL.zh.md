@@ -6,11 +6,11 @@
 
 ## 1. 准备环境
 
-选择 agent harness，例如 Claude Code、OpenCode、DeepSeek Harness 或 Codex，按相应指南安装：
+按所用 agent harness 的安装指南启用 VeriPower。
 
-[Claude Code](../.claude/README.md) · [OpenCode](../.opencode/README.md) · [DeepSeek Harness](../.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code][claude] · [OpenCode][opencode] · [DeepSeek Harness][dsh] · [Codex][codex]
 
-各指南介绍安装、启用、更新及专用配置。启用插件后开启会话，让 agent 列出可用的 VeriPower skills，确认已加载。
+开启新会话，让 agent 列出可用的 VeriPower skills，确认插件已加载。
 
 流程脚本需要 Python 3.10 或更高版本，以及 [requirements.txt](../requirements.txt) 中列出的依赖。将依赖安装到 agent 使用的 Python 环境中。在源码仓库目录下可执行：
 
@@ -171,4 +171,10 @@ Agent 更新声明中的 `targets` 并重新提交，复用仍然适用的规格
 
 Agent 依据已保存的目标、工程历史和当前文件接续工作，核实并处理尚未结束或收取的工作，复用输入、输出仍与记录一致的通过结果。恢复会话时沿用已有目标。
 
-上述操作背后的方法与协调机制见[架构文档](ARCHITECTURE.zh.md)。
+上述操作背后的方法与协调机制见[架构文档][architecture]。
+
+[claude]: ../.claude/README.md
+[opencode]: ../.opencode/README.md
+[dsh]: ../.dsh/README.md
+[codex]: ../.codex-plugin/README.md
+[architecture]: ARCHITECTURE.zh.md

@@ -7,14 +7,15 @@ import gzip
 import hashlib
 import io
 import json
-import posixpath
 import re
 import shutil
 import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
+
+from markdown_it import MarkdownIt
 
 REPOSITORY = "https://github.com/chipweaver/veripower"
 PACKAGE = "@chipweaver/veripower"
@@ -93,39 +94,28 @@ def selected_files(root, entries):
     return sorted(selected)
 
 
-def documentation_links(root, source, commit):
-    """Keep runtime links local; link omitted source/development files to their commit."""
-
-    def target(md, url, raw=False):
-        if not url or url.startswith("#") or urlsplit(url).scheme:
-            return url
-        parts = urlsplit(url)
-        rel = posixpath.normpath((md.parent / parts.path).relative_to(root).as_posix())
-        if (root / rel).exists():
-            return url
-        if not (source / rel).exists():
-            raise ValueError(
-                f"Missing documentation target in {md.relative_to(root)}: {url}"
-            )
-        base = (
-            f"https://raw.githubusercontent.com/chipweaver/veripower/{commit}"
-            if raw
-            else f"{REPOSITORY}/blob/{commit}"
-        )
-        suffix = f"#{parts.fragment}" if parts.fragment else ""
-        return f"{base}/{rel}{suffix}"
-
-    paths = list((root / "docs").glob("*.md"))
-    paths += [p for p in root.glob(".*/README.md")]
-    for md in paths:
-        text = md.read_text(encoding="utf-8")
-        text = re.sub(
-            r"(\]\()([^\s)]+)(\))", lambda m: m[1] + target(md, m[2]) + m[3], text
-        )
-        text = re.sub(
-            r'(src=")([^"]+)(")', lambda m: m[1] + target(md, m[2], True) + m[3], text
-        )
-        md.write_text(text, encoding="utf-8")
+def link_user_guide(root, source, commit, lang):
+    """Keep packaged guides local and pin other reference links to the source commit."""
+    guide = root / f"docs/USER-MANUAL{lang}.md"
+    text = guide.read_text(encoding="utf-8")
+    env = {}
+    MarkdownIt().parse(text, env)
+    lines = text.splitlines(keepends=True)
+    for ref in env.get("references", {}).values():
+        href = ref["href"]
+        url = urlsplit(href)
+        if url.scheme or url.netloc or not url.path:
+            continue
+        path = (guide.parent / unquote(url.path)).resolve().relative_to(root.resolve())
+        if (root / path).exists():
+            continue
+        if not (source / path).exists():
+            raise ValueError(f"Missing documentation target in {guide.name}: {href}")
+        pinned = urljoin(f"{REPOSITORY}/blob/{commit}/docs/", href)
+        start, end = ref["map"]
+        definition = "".join(lines[start:end])
+        lines[start:end] = definition.replace(href, pinned, 1).splitlines(keepends=True)
+    guide.write_text("".join(lines), encoding="utf-8")
 
 
 def archive_tree(root, archive, epoch):
@@ -181,6 +171,7 @@ def build_snapshot(source, output, commit, epoch):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source / rel, target)
         for lang in ("", ".zh"):
+            link_user_guide(destination, source, commit, lang)
             text = (source / f"scripts/README.{channel}{lang}.md").read_text(
                 encoding="utf-8"
             )
@@ -193,7 +184,6 @@ def build_snapshot(source, output, commit, epoch):
             del package["private"]
             package["files"] = entries + ["README.md", "README.zh.md", "release.json"]
             write_json(destination / "package.json", package)
-        documentation_links(destination, source, commit)
         manifest["files"][channel] = inventory(destination)
         if channel == "git":
             archive = output / f"veripower-git-{version}.tar.gz"

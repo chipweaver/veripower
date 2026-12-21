@@ -41,8 +41,6 @@ VeriPower orchestrator. It uses the tool's completion hook; command text and std
 are not parsed. The adapter leaves OpenCode's permission settings unchanged.
 The shared kernel and skills own routing and evidence.
 
-To test a local checkout, see the [OpenCode v2 checks](../tests/README.md#opencode-v2).
-
 ## Update, disable or remove
 
 Collect active task executors before updating or removing the plugin.

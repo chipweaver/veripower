@@ -10,6 +10,7 @@ import sys
 import tarfile
 import threading
 import time
+from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -17,6 +18,7 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import Request, urlopen
 
 import pytest
+from markdown_it import MarkdownIt
 from skills_source import skill_names
 
 from scripts import build as builder
@@ -256,12 +258,17 @@ def test_archives_ship_complete_runtime_and_only_selected_adapters(
             not {
                 "AGENTS.md",
                 "CONTRIBUTING.md",
+                "framework/README.md",
+                "docs/ARCHITECTURE.md",
+                "docs/ARCHITECTURE.zh.md",
                 "requirements-dev.txt",
                 "package-lock.json",
             }
             & names.keys()
         )
-        for rel in builder.selected_files(release_source, ["skills/", "framework/"]):
+        for rel in builder.selected_files(
+            release_source, ["skills/", "framework/scripts/", "framework/references/"]
+        ):
             assert (output / channel / rel).read_bytes() == (
                 release_source / rel
             ).read_bytes()
@@ -300,13 +307,81 @@ def test_shared_list_addition_ships_without_a_second_npm_list(release_source, tm
     assert package.get("private") is not True
 
 
-def test_missing_document_target_fails_generation(release_source, tmp_path):
-    source = tmp_path / "source"
-    shutil.copytree(release_source, source)
-    guide = source / "docs/USER-MANUAL.md"
-    guide.write_text(guide.read_text() + "\n[Missing guide](nonexistent-guide.md)\n")
+class DocumentLinks(HTMLParser):
+    def __init__(self, markdown):
+        super().__init__()
+        self.urls = set()
+        self.feed(MarkdownIt().enable("table").render(markdown))
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        self.urls.update(
+            value for key, value in attrs if key in ("href", "src") and value
+        )
+
+
+@pytest.mark.parametrize("channel", ["git", "npm"])
+def test_distribution_document_links(release_distribution, release_source, channel):
+    output, manifest = release_distribution
+    root = output / channel
+    online = f"{builder.REPOSITORY}/blob/{manifest['source_commit']}/"
+    documents = {p: DocumentLinks(p.read_text()).urls for p in root.rglob("*.md")}
+    for doc, links in documents.items():
+        for href in links:
+            url = urlsplit(href)
+            if href.startswith(online):
+                path = urlsplit(href.removeprefix(online)).path
+                assert (release_source / unquote(path)).exists(), (doc, href)
+            elif not (url.scheme or url.netloc) and url.path:
+                target = (doc.parent / unquote(url.path)).resolve()
+                assert target.is_relative_to(root.resolve()) and target.exists(), (
+                    doc,
+                    href,
+                )
+
+    for lang in ("", ".zh"):
+        guide = root / f"docs/USER-MANUAL{lang}.md"
+        links = documents[guide]
+        assert online + f"docs/ARCHITECTURE{lang}.md" in links
+        for adapter in (".claude", ".codex-plugin", ".dsh", ".opencode"):
+            path = f"{adapter}/README.md"
+            expected = "../" + path if (root / path).is_file() else online + path
+            assert expected in links
+
+
+def test_guide_rewrites_only_reference_destinations(tmp_path):
+    root = tmp_path / "release"
+    guide = root / "docs/USER-MANUAL.md"
+    guide.parent.mkdir(parents=True)
+    (tmp_path / "guide.md").touch()
+    sample = """`[Demo](absent.md)`
+
+~~~markdown
+[demo]: ../guide.md
+~~~
+
+```markdown
+[Rules](rules.md)
+<img src="diagram.svg">
+```
+
+[Read more][details]
+
+"""
+    guide.write_text(sample + '[details]: ../guide.md#setup "Guide"\n')
+    builder.link_user_guide(root, tmp_path, "abc", "")
+    url = f"{builder.REPOSITORY}/blob/abc/guide.md#setup"
+    assert guide.read_text() == sample + f'[details]: {url} "Guide"\n'
+    assert DocumentLinks(guide.read_text()).urls == {url}
+
+
+def test_missing_guide_reference_fails_generation(tmp_path):
+    root = tmp_path / "release"
+    guide = root / "docs/USER-MANUAL.md"
+    guide.parent.mkdir(parents=True)
+    guide.write_text("[Guide][missing]\n\n[missing]: nonexistent-guide.md\n")
     with pytest.raises(ValueError, match="Missing documentation target"):
-        builder.build_snapshot(source, tmp_path / "output", "1" * 40, 1700000000)
+        builder.link_user_guide(root, tmp_path, "abc", "")
 
 
 def test_generation_is_reproducible(release_source, tmp_path):

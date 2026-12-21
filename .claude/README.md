@@ -44,8 +44,6 @@ For programmatic runs with long background work, keep a streaming-input session
 open until its executors finish. Closing stdin starts Claude Code's bounded
 background wait; see the native [session lifecycle](https://code.claude.com/docs/en/headless#background-tasks-at-exit).
 
-To test a local checkout, see the [Claude Code checks](../tests/README.md#claude-code).
-
 ## Update or remove
 
 Collect active task executors before updating or removing the plugin.

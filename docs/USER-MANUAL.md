@@ -10,14 +10,11 @@ directory containing its requirements, generated artifacts and run history.
 
 ## 1. Prepare the environment
 
-Choose an agent harness, such as Claude Code, OpenCode, DeepSeek Harness or Codex,
-and follow its installation guide:
+Follow the installation guide for your agent harness.
 
-[Claude Code](../.claude/README.md) · [OpenCode](../.opencode/README.md) ·
-[DeepSeek Harness](../.dsh/README.md) · [Codex](../.codex-plugin/README.md)
+[Claude Code][claude] · [OpenCode][opencode] · [DeepSeek Harness][dsh] · [Codex][codex]
 
-These guides cover installation, enablement, updates and settings specific to each
-harness. Start a session with the plugin enabled and ask the agent to list its
+Start a session with the plugin enabled and ask the agent to list its
 VeriPower skills to check that it loaded.
 
 The flow's scripts require Python 3.10 or later and the packages in
@@ -261,4 +258,10 @@ reconciles outstanding work and reuses passing results whose recorded inputs and
 outputs still match. Reopening a session does not require a new target selection.
 
 For the method and coordination mechanisms behind these operations, see
-[Architecture](ARCHITECTURE.md).
+[Architecture][architecture].
+
+[claude]: ../.claude/README.md
+[opencode]: ../.opencode/README.md
+[dsh]: ../.dsh/README.md
+[codex]: ../.codex-plugin/README.md
+[architecture]: ARCHITECTURE.md

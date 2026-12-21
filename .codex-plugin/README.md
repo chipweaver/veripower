@@ -71,5 +71,3 @@ The [adapter](adapter.py) supplies execution mappings through SessionStart and
 SubagentStart. After a native `spawn_agent` succeeds, PostToolUse adds a scheduling
 reminder for a VeriPower task executor. See the official [plugin packaging](https://developers.openai.com/plugins/build/plugins)
 and [hooks](https://learn.chatgpt.com/docs/hooks) documentation for those interfaces.
-
-To test a local checkout, see the [Codex checks](../tests/README.md#codex).

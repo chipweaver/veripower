@@ -94,5 +94,3 @@ dsh --profile web --dump-config
 The composed configuration should include `veripower-dsh`. In a running session,
 check skill loading, background completion and DSH permissions. After uninstalling,
 a new session should expose neither VeriPower skills nor its tool mapping.
-
-To test a local checkout, see the [DeepSeek Harness checks](../tests/README.md#deepseek-harness).
