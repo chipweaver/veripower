@@ -34,31 +34,52 @@ python3 -m pip install -r requirements.txt
 
 ## 2. 明确任务
 
-选定工程工作目录，提供原始需求和参考材料。可以交给 agent 按以下结构整理，也可以自行准备：
+### 准备需求与参考材料
+
+选定工程目录后，将原始需求和参考材料放在 `intent/` 下。你可以自行准备这些文件，也可以请 agent 帮忙整理。
 
 ```text
 workspace_dir/
+├── AGENTS.md            工程指令（可选）
+├── CODING_RULES.md      编码规范（可选）
 └── intent/
-    ├── brainstorm.md
-    └── ...                 参考模型、寄存器表或其他依据
+    ├── brainstorm.md    原始需求
+    └── ...              参考模型、寄存器表等
 ```
 
-输入文件名固定为 `intent/brainstorm.md`，内容可以沿用已有规格文档的格式。请说明：
+将原始需求写入 `intent/brainstorm.md`。已有规格文档可以沿用原来的格式。请写明以下内容。
 
 - 要求的行为、接口、时钟与复位。
 - 时序、面积、功耗和覆盖率目标，以及单位和适用条件。
 - 各项参考材料的用途，包括已有 RTL 或测试。
 - 尚未确定的设计选择、委托 agent 作出的决定，以及明确不设限制的指标。
 
-将参考文件复制到 `intent/`，并在需求中引用。其他位置的文件不会自动纳入原始输入。符号链接不会跟踪目标文件内容的变化，因此应复制作为依据的材料，避免仅链接到外部文件。
+在需求中引用参考文件时，请将文件本身复制到 `intent/`。对于符号链接，流程只跟踪目标路径，无法识别目标文件的内容变化。
 
-如果需要讨论和梳理需求，可在独立会话中使用 `brainstorm`：
+如果需求尚未明确，可以在独立会话中请 agent 协助梳理。
 
 > 为 {workspace_dir} 运行 brainstorm skill，依据提供的需求和参考材料明确设计任务。
 
-开始流程前，复核生成的 `intent/brainstorm.md` 及其引用材料。已有合适规格时可以直接使用；`brainstorm` 是准备输入的一种方式。已有 RTL 和测试可以作为参考提供，但仅将文件放入工作目录不会登记已完成的任务。
+启动流程前，复核 `intent/brainstorm.md` 及其引用材料。已有 RTL 和测试可供参考，相关任务仍需通过流程确认完成。
 
-接下来明确本次需要交付什么。可以直接向 agent 描述目标，也可以提供配置声明，例如：
+### 配置工程编码规范（可选）
+
+要让 agent 在编写和审查 RTL 及验证代码时遵循团队规范，可在工程根目录的指令文件（如 `AGENTS.md` 或 `CLAUDE.md`）中加入以下约定。
+
+```markdown
+Read and follow the applicable sections of the [project coding rules](CODING_RULES.md) when writing or reviewing code.
+```
+
+如果团队已有规范，将链接中的 `CODING_RULES.md` 换成实际路径即可。若采用 [lowRISC Verilog Coding Style Guide](https://github.com/lowRISC/style-guides/blob/9c15ff5dce23eef969e00ab3715153967419eadd/VerilogCodingStyle.md)，可直接在工程根目录运行以下命令。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lowRISC/style-guides/9c15ff5dce23eef969e00ab3715153967419eadd/VerilogCodingStyle.md \
+  -o CODING_RULES.md
+```
+
+### 确定交付目标
+
+可以直接告诉 agent 本次需要交付什么，也可以用声明文件指定目标。例如，下面的声明要求完成功能验证和综合。
 
 ```yaml
 workspace: ./projects/fifo
@@ -67,17 +88,17 @@ targets:
   - synthesis
 ```
 
-`workspace` 指定工程目录，可以使用新位置，也可以接续已有工程及其中的材料、成果和历史。相对路径以声明文件所在目录为基准。修改这个值会选择另一目录；搬迁工程需要移动工程文件。
+`workspace` 指定新建或已有的工程目录。相对路径以声明文件所在目录为基准。迁移工程时，请移动整个工程目录。如果原路径仍指向迁移后的目录，就无需修改 `workspace`。
 
-`targets` 指定本次需要取得的任务结论，而非执行序列，可选名称及交付成果见下文[任务与成果表](#4-复核与保存成果)。引擎根据依赖安排执行顺序，并补齐必要前置和检查。例如，综合除了需要规格和 RTL，还必须先取得有效的 lint/CDC 结论。各任务的工作仍以原始需求为依据。
+`targets` 指定本次交付需要取得的任务结论。可选目标及其成果见[任务与成果表](#4-复核与保存成果)。引擎按依赖关系安排执行顺序，复用仍然有效的成果，补齐必要的前置任务和检查。例如，综合需要先完成规格和 RTL 设计，并通过 lint/CDC 检查。
 
-声明的文件名可自行选择。可以让 agent 使用你准备的文件，也可以让它根据任务创建并提交。提交后的目标保存在工程中，修改声明后需让 agent 重新提交才会生效。本次交付完成前保持目标不变，后续交付的做法见[继续与修订工程](#5-继续与修订工程)。
+声明文件可以自行命名，也可以交给 agent 创建。Agent 提交声明后，目标会保存在工程中。修改声明后，需重新提交才能生效。待本次交付完成后，再[指定下一组目标](#5-继续与修订工程)。
 
-同时说明哪些工程决定需要由你作出，以及任务是否需要记录验收决定。Agent 在授权范围内继续工作，需要信息或决定时再向你提出；工具执行权限由 agent harness 控制。
+请说明哪些工程决策需要你确认，以及是否需要记录验收决定。Agent 在授权范围内开展工作，需要你补充信息或作出决定时会主动询问。工具执行权限由 agent harness 控制。
 
 ## 3. 启动并跟进工作
 
-开启已启用 VeriPower 的新会话，提出：
+从工程根目录启动 agent harness，以便加载工程指令。确认 VeriPower 已启用后，在新会话中提出本次目标。
 
 > 为 {workspace_dir} 运行 design-flow skill，使用我提供的原始需求和参考材料，本次完成功能验证和综合。
 

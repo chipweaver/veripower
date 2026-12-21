@@ -1,10 +1,9 @@
 # Implement an RTL portion
 
 The task owner supplies a cohesive task, shared interfaces and input paths. Read the relevant
-requirements, original intent, design choices, top-level boundary and clocks, plus
-[coding-rules.md](coding-rules.md). Resolve interface discrepancies against these sources and the
-assigned integration obligations. Write under `{workdir}/src/`; the task owner coordinates
-integration and further delegation.
+requirements, original intent, design choices, top-level boundary and clocks. Resolve interface
+discrepancies against these sources and the assigned integration obligations. Write under
+`{workdir}/src/`. The task owner coordinates integration and further delegation.
 
 Choose the file layout and compile order. Return `STATUS: DONE` with a JSON object containing
 `files`, `incdirs` and `annotations`, or `STATUS: BLOCKED <cause>` if the work is incomplete.
