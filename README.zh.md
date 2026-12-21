@@ -88,4 +88,4 @@ targets:
 }
 ```
 
-版本：v0.2.15 · [MIT 许可证](LICENSE) · [问题反馈](https://github.com/chipweaver/veripower/issues)
+版本：v0.2.16 · [MIT 许可证](LICENSE) · [问题反馈](https://github.com/chipweaver/veripower/issues)

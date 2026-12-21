@@ -120,4 +120,4 @@ remember content from existing documents for future tasks. You can also choose f
 }
 ```
 
-Version: v0.2.15 · [MIT License](LICENSE) · [Issues](https://github.com/chipweaver/veripower/issues)
+Version: v0.2.16 · [MIT License](LICENSE) · [Issues](https://github.com/chipweaver/veripower/issues)
