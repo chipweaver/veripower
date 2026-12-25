@@ -13,6 +13,8 @@ English | [中文](README.zh.md)
 
 Paper: [VeriPower: A Spiral Approach to Agentic Chip Design and Verification](https://arxiv.org/abs/2612.01084).
 
+Blog (in Chinese): [VeriPower：让 Coding agents 自主开发芯片](https://veripower.org/zh/blog/veripower/).
+
 **VeriPower** is a chip front-end development method for coding agents, available
 as an open-source plugin. Agents start with functional requirements and power,
 performance and area (PPA) targets, then refine the implementation through cycles

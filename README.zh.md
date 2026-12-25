@@ -13,6 +13,8 @@
 
 论文：[VeriPower: A Spiral Approach to Agentic Chip Design and Verification](https://arxiv.org/abs/2612.01084)。
 
+博客：[VeriPower：让 Coding agents 自主开发芯片](https://veripower.org/zh/blog/veripower/)。
+
 **VeriPower** 是一套面向 coding agent 的芯片前端开发方法，以开源插件的形式提供。它组织 agent 从功能要求和功耗、性能、面积（PPA）目标出发，协同推进电路设计、验证与评估，在持续迭代与优化中形成满足要求的芯片实现。
 
 VeriPower 以**螺旋式思想**组织芯片开发的持续迭代，使设计与检验围绕共同需求协同演进：
