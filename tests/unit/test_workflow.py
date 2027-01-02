@@ -74,7 +74,7 @@ GOALS = [
 # Materials with different consumer sets, independently audited against task inputs.
 REWORK_MATERIALS = {
     "specification": ("design.md", {"simulation-plan", "rtl-design", "power-analysis"}),
-    "simulation-plan": ("verification-plan.md", {"simulation"}),
+    "simulation-plan": ("plan/verification-plan.md", {"simulation"}),
     "rtl-design": ("src/top.v", {"lint-cdc", "synthesis", "simulation"}),
     "lint-cdc": ("lint-report.txt", set()),
     "synthesis": ("out/top_syn.v", {"timing-analysis", "power-analysis"}),
@@ -863,6 +863,62 @@ def test_new_publications_propagate_after_repeated_goal_changes(tmp_path):
     assert len(opened) == 5
 
 
+def test_simulation_tracks_plan_files_without_tracking_reviews(tmp_path):
+    f = Flow(tmp_path / "chip")
+    f.configure(["simulation"])
+    f.drive()
+    for value, changed in [
+        ("first", True),
+        ("first", False),
+        ("revised", True),
+        (None, True),
+    ]:
+        plan = kernel.cmd_dispatch(f.workspace, "simulation-plan", None)
+        f.write_result(plan)
+        wd = Path(plan["workdir"])
+        vectors = wd / "plan/vectors"
+        if value is None:
+            vectors.unlink()
+        else:
+            vectors.write_text(value)
+        (wd / "plan-review").mkdir(exist_ok=True)
+        (wd / "plan-review/findings.md").write_text(f"Reviewed run {plan['run']}")
+        result = wd / "result.json"
+        doc = json.loads(result.read_bytes())
+        doc["artifacts"] = [{"path": p} for p in ("plan", "plan-review", "probe.txt")]
+        result.write_text(json.dumps(doc))
+        f.collect(plan)
+        if not changed:
+            assert f.decide()["action"] == "DONE"
+            continue
+        sim = f.launch(f.decide())
+        assert sim["rule"] == "simulation"
+        dispatch = json.loads((Path(sim["workdir"]) / "dispatch.json").read_bytes())
+        assert dispatch["scope"] == ["Verification/simulation-plan/plan"]
+        vectors = Path(dispatch["inputs"]["plan"]) / "plan/vectors"
+        assert (vectors.read_text() if vectors.exists() else None) == value
+        f.finish(sim)
+    assert f.decide(closing=True)["action"] == "DONE"
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_rework_continues_from_products_across_a_blocked_attempt(tmp_path, task):
+    f = Flow(tmp_path / "chip")
+    f.configure([task])
+    f.drive()
+    blocked = kernel.cmd_dispatch(f.workspace, task, None)
+    (Path(blocked["workdir"]) / "probe.txt").write_text("unfinished edit")
+    f.collect(blocked, "blocked")
+    retry = f.launch(f.decide())
+    assert retry["rule"] == task
+    wd = Path(retry["workdir"])
+    assert (wd / "probe.txt").read_text() == task
+    assert set(json.loads((wd / "dispatch.json").read_bytes())) == {"inputs"}
+    assert not any(
+        "/runs/" in path for path in store.read_events(f.workspace)[-1]["inputs"]
+    )
+
+
 def test_consumed_version_is_from_dispatch_not_the_order_of_collection(tmp_path):
     flow = Flow(tmp_path / "workspace")
     flow.configure(TASKS)
@@ -1106,3 +1162,87 @@ def test_recollecting_a_repair_run_resumes_the_failed_task(tmp_path, failed, own
         if e["type"] == "outcome" and e["rule"] == owner and e["run"] == repair["run"]
     ] == ["blocked", "pass"]
     assert all(facts.proof_valid(flow.workspace, events, task) for task in TASKS)
+
+
+@pytest.mark.parametrize(
+    "task,builds",
+    [
+        ("lint-cdc", ["spyglass_work/db/design.sdb"]),
+        ("simulation", ["simv", "simv.daidir/model.so", "csrc/build.o"]),
+        ("power-analysis", ["work/netlist.o"]),
+    ],
+)
+def test_collection_retires_superseded_builds_only(tmp_path, task, builds):
+    f = Flow(tmp_path / "chip")
+    f.configure([task])
+    f.drive()
+
+    def prepare(run):
+        for rel in builds + ["notes"]:
+            p = run / rel
+            p.parent.mkdir(exist_ok=True, parents=True)
+            p.write_text("data")
+
+    runs = f.root.joinpath(*rules.RULES[task].workdir_root) / "runs"
+    old = runs / "1"
+    prepare(old)
+    failed = kernel.cmd_dispatch(f.workspace, task, None)
+    f.finish(failed, fail=True, owner=task)
+    assert all((old / b).exists() for b in builds)
+    new = f.launch(f.decide())
+    wd = Path(new["workdir"])
+    prepare(wd)
+    f.finish(new)
+    assert not any((old / b).exists() for b in builds)
+    assert (old / "notes").read_text() == "data"
+    assert all((wd / b).exists() for b in builds)
+
+
+def test_cleanup_waits_and_preserves_referenced_files(tmp_path):
+    f = Flow(tmp_path / "chip")
+    f.configure(["simulation", "lint-cdc"])
+    f.drive()
+    sim = kernel.cmd_dispatch(f.workspace, "simulation", None)
+    lint = kernel.cmd_dispatch(f.workspace, "lint-cdc", None)
+    old = Path(sim["workdir"]).parent / "1"
+    (old / "simv").write_text("old")
+    (old / "csrc").mkdir()
+    (old / "csrc/helper").write_text("needed")
+    keep = Path(lint["workdir"]) / "reference"
+    keep.symlink_to(old / "csrc/helper")
+    f.finish(sim)
+    assert (old / "simv").exists()
+    f.collect(lint, "blocked")
+    assert not (old / "simv").exists()
+    assert keep.read_text() == "needed"
+
+
+def test_stale_pass_cannot_retire_an_old_build(tmp_path):
+    f = Flow(tmp_path / "chip")
+    f.configure(["simulation"])
+    f.drive()
+    sim = kernel.cmd_dispatch(f.workspace, "simulation", None)
+    old = Path(sim["workdir"]).parent / "1/simv"
+    old.write_text("old")
+    rtl = kernel.cmd_dispatch(f.workspace, "rtl-design", None)
+    f.finish(rtl, edits={"src/top.v": "module top; wire z; endmodule"})
+    f.finish(sim)
+    assert kernel.cmd_status(f.workspace)["tasks"]["simulation"] == "stale"
+    assert old.read_text() == "old"
+
+
+def test_cleanup_respects_declared_products(tmp_path):
+    f = Flow(tmp_path / "chip")
+    f.configure(["simulation"])
+    f.drive()
+    sim = kernel.cmd_dispatch(f.workspace, "simulation", None)
+    wd = Path(sim["workdir"])
+    (wd / "simv").write_text("explicit artifact")
+    f.write_result(sim)
+    result = wd / "result.json"
+    doc = json.loads(result.read_bytes())
+    doc["artifacts"].append({"path": "simv"})
+    result.write_text(json.dumps(doc))
+    f.collect(sim)
+    f.finish(kernel.cmd_dispatch(f.workspace, "simulation", None))
+    assert (wd / "simv").read_text() == "explicit artifact"

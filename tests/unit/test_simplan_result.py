@@ -102,10 +102,11 @@ def write_specification(tmp_path, hints=("CHK-0",)):
 
 
 def finalize_workdir(tmp_path, *, scaffold=None, review=True):
-    wd = tmp_path / "plan"
-    wd.mkdir()
-    split(wd, scaffold or GOOD)
-    (wd / "verification-plan.md").write_text(
+    wd = tmp_path / "workdir"
+    plan = wd / "plan"
+    plan.mkdir(parents=True)
+    split(plan, scaffold or GOOD)
+    (plan / "verification-plan.md").write_text(
         "# Plan\n## 3. Testpoints\nSee tb-scaffold.json testpoints[].\n"
     )
     if review:
@@ -116,9 +117,13 @@ def finalize_workdir(tmp_path, *, scaffold=None, review=True):
 
 def test_finalize_pass_lean_shape(tmp_path):
     wd = finalize_workdir(tmp_path)
+    (wd / "plan/vectors.csv").write_text("1,2\n")
+    (wd / "scratch.py").write_text("# exploration")
     spec = write_specification(tmp_path)
     assert vs.finalize(wd, spec) == 0
     env = json.loads((wd / "result.json").read_text())
+    paths = {a["path"] for a in env["artifacts"]}
+    assert paths == {"plan", "plan-review"}
     assert env["task"] == "simulation-plan"
     assert env["status"] == "pass" and env["produced_at"].endswith("Z")
     # Lean shape: nothing at all on a plain pass. The review is prose under plan-review/,
@@ -154,16 +159,11 @@ def test_fail_path_does_not_re_run_the_gate(tmp_path):
     assert env["artifacts"] == []
 
 
-def test_enumerate_artifacts_fixed_set_present_only(tmp_path):
+def test_enumerate_artifacts_keeps_review_separate(tmp_path):
     wd = finalize_workdir(tmp_path)
     (wd / "plan-review" / "decisions.md").write_text("User accepted TP-1: ...\n")
     arts = vs.enumerate_artifacts(wd)
-    assert [a["path"] for a in arts] == [
-        "verification-plan.md",
-        "tb-scaffold.json",
-        "sequences.json",
-        "plan-review",
-    ]
+    assert [a["path"] for a in arts] == ["plan", "plan-review"]
     assert all(set(a) == {"path"} for a in arts)  # the path IS the identity
     assert all((wd / a["path"]).exists() for a in arts)
 
@@ -226,8 +226,9 @@ def test_a_stated_reason_is_the_failure(tmp_path):
 def test_earlyfail_seeded_workdir_carries_products(tmp_path):
     # on a seeded rework workdir the present-only enumeration carries the prior
     # products, so a promoted early fail cannot GC canonical down to a hollow view
-    (tmp_path / "verification-plan.md").write_text("PLAN", encoding="utf-8")
-    (tmp_path / "tb-scaffold.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "plan").mkdir()
+    (tmp_path / "plan/verification-plan.md").write_text("PLAN", encoding="utf-8")
+    (tmp_path / "plan/tb-scaffold.json").write_text("{}", encoding="utf-8")
     rc = vs.finalize(
         tmp_path,
         write_specification(tmp_path),
@@ -236,13 +237,13 @@ def test_earlyfail_seeded_workdir_carries_products(tmp_path):
     assert rc == 0
     env = json.loads((tmp_path / "result.json").read_text())
     paths = {a["path"] for a in env["artifacts"]}
-    assert paths == {"verification-plan.md", "tb-scaffold.json"}
+    assert paths == {"plan"}
 
 
 def test_invalid_reclose_removes_old_result(tmp_path):
     wd = finalize_workdir(tmp_path)
     spec = write_specification(tmp_path)
     assert vs.finalize(wd, spec) == 0
-    (wd / "tb-scaffold.json").write_text("{}")
+    (wd / "plan/tb-scaffold.json").write_text("{}")
     assert vs.finalize(wd, spec) == 2
     assert not (wd / "result.json").exists()

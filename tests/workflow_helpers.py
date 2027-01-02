@@ -21,4 +21,4 @@ def configure_all(module):
 
 def decide_all(module, **flags):
     configure_all(module)
-    return schedule.decide(module, **flags)
+    return schedule.decide(module, store.read_events(module), **flags)

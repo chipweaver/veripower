@@ -58,6 +58,9 @@ def test_minimal_complete_accepted(tmp_path):
 
 
 def test_minimal_complete_writes_result_json_with_envelope(tmp_path):
+    experiment = tmp_path / "experiment/probe"
+    experiment.parent.mkdir()
+    experiment.write_text("diagnosis")
     r = run(
         tmp_path,
         {
@@ -71,6 +74,7 @@ def test_minimal_complete_writes_result_json_with_envelope(tmp_path):
     assert env["task"] == "simulation-triage"
     assert env["status"] == "pass"
     assert env["artifacts"] == []
+    assert experiment.read_text() == "diagnosis"
     assert env["task_specific"] == {
         "findings": [{"anchor": "a.v:1", "root_cause": "rtl-design", "reason": "why"}]
     }

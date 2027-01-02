@@ -446,12 +446,14 @@ def test_finalize_cli_declared_infra_failure(tmp_path):
 # ── artifacts[] enumeration (present-only, no self-listing) ───────────────────
 def test_enumerate_artifacts_present_only_no_self(tmp_path):
     (tmp_path / "out").mkdir()
+    (tmp_path / "__pycache__").mkdir()
     (tmp_path / "reports").mkdir()
     (tmp_path / "scripts").mkdir()
     for rel in ["out/dut_top_syn.v", "reports/area.rpt", "constraints.sdc"]:
         (tmp_path / rel).write_text("x")
     (tmp_path / "result.json").write_text("{}")  # must NOT self-list
     paths = [a["path"] for a in sp.enumerate_artifacts(tmp_path)]
+    assert "__pycache__" not in paths
     assert "out" in paths and "reports" in paths
     assert "constraints.sdc" in paths
     assert "result.json" not in paths

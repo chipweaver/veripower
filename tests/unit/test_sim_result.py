@@ -104,11 +104,13 @@ def finalize_final(wd, *extra):
 
 def test_final_pass_writes_result(tmp_path):
     wd = final_workdir(tmp_path)
+    (wd / "case-results-summary.md").write_text("3 passed")
     proc = finalize_final(wd)
     assert proc.returncode == 0, proc.stderr
     env = json.loads((wd / "result.json").read_text())
     assert env["task"] == "simulation" and env["status"] == "pass"
     assert env["task_specific"]["total_cases"] == 3
+    assert "case-results-summary.md" in {a["path"] for a in env["artifacts"]}
     assert "result.json" not in [a["path"] for a in env["artifacts"]]
 
 
@@ -320,6 +322,8 @@ def test_failure_delivers_original_case_evidence(tmp_path):
     logs.mkdir()
     (logs / "T-1.log").write_text("UVM_ERROR checker: expected 7, observed 8\n")
     (wd / "regression-log.txt").write_text("RESULT T-1 FAIL log=logs/T-1.log\n")
+    (wd / "case-results-summary.md").write_text("stale")
+    (wd / "evidence").mkdir()
     reason = "T-1 mismatch: logs/T-1.log, expected 7, observed 8"
     proc = finalize(
         wd, "--phase", "fail", "--fail-reason", reason, "--fix-owner", "simulation"
@@ -328,6 +332,9 @@ def test_failure_delivers_original_case_evidence(tmp_path):
     env = json.loads((wd / "result.json").read_text())
     assert env["status"] == "fail"
     assert env["task_specific"] == {"fail_reason": reason, "fix_owner": "simulation"}
+    assert {"evidence", "case-results-summary.md"}.isdisjoint(
+        a["path"] for a in env["artifacts"]
+    )
     assert {"logs", "regression-log.txt", "case-results.json"} <= {
         a["path"] for a in env["artifacts"]
     }

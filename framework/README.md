@@ -14,9 +14,9 @@ This guide maps their responsibilities, consumers and source entry points.
 | [scripts/rules.py](scripts/rules.py) | Task registry, artifact dependencies and engineering prerequisites. | `workflow.py`, `facts.py`, `schedule.py`, `store.py`, `kernel.py` |
 | [scripts/configuration.py](scripts/configuration.py) | Declaration reading and workspace path resolution. | `kernel.py` |
 | [scripts/workflow.py](scripts/workflow.py) | Target validation, saved selection, recorded work scope and dependency closure. | `configuration.py`, `facts.py`, `schedule.py`, `kernel.py` |
-| [scripts/facts.py](scripts/facts.py) | Event queries, fingerprints, proof validity, input availability and signoff readiness. | `schedule.py`, `kernel.py` |
+| [scripts/facts.py](scripts/facts.py) | Event queries, fingerprints, proof validity, input availability and signoff readiness. | `schedule.py`, `store.py`, `kernel.py` |
 | [scripts/schedule.py](scripts/schedule.py) | Runnable candidates and next-action selection from required work and repair duties. | `kernel.py` |
-| [scripts/store.py](scripts/store.py) | Event I/O, schema validation, input protection, workdir preparation and artifact publication. | `schedule.py`, `kernel.py` |
+| [scripts/store.py](scripts/store.py) | Event I/O, schema validation, input protection, workdir preparation, publication and retirement of superseded builds. | `kernel.py` |
 
 ## Source entry points
 
@@ -24,7 +24,8 @@ Start with `kernel.main` for CLI routing and `configuration.load` for declaratio
 reading. `rules.RULES` defines tasks; `workflow.selection` and `workflow.closure`
 resolve the saved targets and their dependencies. `schedule.decide` selects the
 next action, `facts.proof_valid` checks conclusion validity, and `store.promote`
-publishes run outputs.
+publishes run outputs. Publication and carry rules do not authorize deletion:
+`store.retire_builds` checks superseded tool outputs separately after collection.
 
 Command syntax is available through `kernel.py <verb> --help`. Commands return
 JSON; inspect the response as well as the exit status, because a refused operation

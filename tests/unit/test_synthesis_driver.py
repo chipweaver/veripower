@@ -39,7 +39,7 @@ def test_failed_tool_steps_cannot_publish_a_netlist(
         "opaque input to the controlled analyze command\n"
     )
     (tmp_path / "rtl-files.json").write_text(json.dumps({"files": ["source.sv"]}))
-    (tmp_path / "rtl_load.tcl").write_text(render_rtl_load_tcl(tmp_path))
+    (tmp_path / "rtl_load.tcl").write_text(render_rtl_load_tcl(tmp_path, "dut"))
     (tmp_path / "config.tcl").write_text(
         f"set TOP dut\nset LIB_DB library.db\nset WIRE_LOAD_MODEL {requested_model}\n"
     )

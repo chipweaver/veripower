@@ -89,9 +89,9 @@ TASK_FILES = {
         "constraints/top.sgdc": "# sgdc",
     },
     "simulation-plan": {
-        "verification-plan.md": "plan v1",
-        "tb-scaffold.json": "{}",
-        "sequences.json": "[]",
+        "plan/verification-plan.md": "plan v1",
+        "plan/tb-scaffold.json": "{}",
+        "plan/sequences.json": "[]",
     },
     "rtl-design": {
         "src/top.v": "module top; endmodule",
@@ -235,9 +235,8 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     write_file(tmp_path, module, "intent/brainstorm.md", "b1")
     # Functional planning is upstream of the reusable verification environment.
     simplan_files = {
-        "verification-plan.md": "plan v1",
-        "tb-scaffold.json": "{}",
-        "sequences.json": json.dumps([{"name": "idle_seq", "agent": "cpu"}]),
+        **TASK_FILES["simulation-plan"],
+        "plan/sequences.json": json.dumps([{"name": "idle_seq", "agent": "cpu"}]),
     }
     # seed synthesis (netlist) + simulation (tb_env) + simulation-plan
     # (scaffold) + spec (ppa) canonical, each through a real dispatch+reap
@@ -273,9 +272,7 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     for key in ("netlist", "tb_env", "requirements"):
         assert Path(table[key]).is_absolute()
 
-    # EXECUTE: the real power bootstrap script, reading the kernel-injected
-    # dispatch.json exactly as a real task dispatch would -> env.sh's *_DIR
-    # substitutions are absolute task roots, no relpath climb.
+    # Retain editable setup. Check the actual process inputs after relocation.
     br = subprocess.run(
         [
             sys.executable,
@@ -292,7 +289,6 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     )
     assert br.returncode == 0, br.stderr
     env_sh = (wd / "env.sh").read_text()
-    assert f"export NETLIST={table['netlist']}/out/top_syn.v" in env_sh
     assert "TB_DIR" not in env_sh
     assert "/../" not in env_sh  # no relpath climb regardless of workdir depth
 
@@ -300,7 +296,9 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     for rel, content in TASK_FILES["power-analysis"].items():
         write_file(tmp_path, module, f"{d['workdir']}/{rel}", content)
     authored = {
-        "experiment/run.sh": "echo authored\n",
+        "power-scenarios.json": '[{"id":"idle"}]',
+        "env.sh": env_sh + 'export LIB_DB="authored library"\n',
+        "experiment/run.sh": 'printf "%s\\n" "$NETLIST" "$SDC_FILE" "$SDF_FILE" "$LIB_DB" > seen\necho active > "$2"; echo PASS > "$3"\n',
         "scripts/ptpx.tcl": "# local setup\n",
         "saif/idle.saif": "activity evidence\n",
     }
@@ -335,15 +333,39 @@ def test_power_transformer_filelist_across_sim_and_synth(tmp_path):
     canonical = tmp_path / module / "Verification" / "power-analysis"
     assert (canonical / "reports_ptpx" / "run1" / "power_hier.rpt").is_file()
 
+    original = tmp_path / module
+    moved = tmp_path / "moved project"
+    assert original.resolve() == tmp_path.resolve() / "m" and not moved.exists()
+    original.rename(moved)
     again = run_json(
-        tmp_path, "dispatch", "--workspace", module, "--rule", "power-analysis"
+        tmp_path, "dispatch", "--workspace", str(moved), "--rule", "power-analysis"
     )
-    carried = tmp_path / module / again["workdir"]
+    carried = Path(again["workdir"])
     for rel, content in authored.items():
         assert (carried / rel).read_text() == content
     assert (carried / "experiment/run.sh").stat().st_mode & 0o100
     assert (carried / "reports_ptpx").exists()
     assert (carried / "saif").exists()
+    subprocess.run(
+        [
+            "bash",
+            "-c",
+            '. ./env.sh && exec "$@"',
+            "power",
+            sys.executable,
+            POWER_MAIN,
+            "simulate",
+            "--workdir",
+            ".",
+        ],
+        cwd=carried,
+        check=True,
+    )
+    expected = moved / "Design/synthesis/out"
+    assert (carried / "seen").read_text().splitlines() == [
+        *(str(expected / f"top_syn.{ext}") for ext in ("v", "sdc", "sdf")),
+        "authored library",
+    ]
 
 
 def test_relocation_invariance_consumer_reanchors(tmp_path):

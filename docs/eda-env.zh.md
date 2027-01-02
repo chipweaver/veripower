@@ -50,8 +50,8 @@ UVM 仿真中的 `UVM_HOME` 应指向构建所用的 UVM 发行目录，其中�
 | 工作 | 随附任务的配置入口 |
 |---|---|
 | 综合 | `config.tcl` 提供 `LIB_DB`、`WIRE_LOAD_MODEL`；bootstrap 仅在文件不存在时从环境变量初始化这些值。 |
-| 时序分析 | `config.tcl` 提供 `LIB_DB`，以及根据任务输入确定的顶层和网表位置；bootstrap 仅在创建文件时读取环境中的库设置。 |
-| 功耗计算 | 调用任务 CLI 前，先加载工作目录中的 `env.sh`。`LIB_DB` 是链接库路径的 Tcl 列表，`STRIP_PATH` 指定 SAIF 数据中采集的 DUT 层次。 |
+| 时序分析 | bootstrap 在 `implementation.tcl` 中刷新顶层和网表位置，仅在创建 `config.tcl` 时从环境初始化 `LIB_DB`。 |
+| 功耗计算 | 执行前先加载工作目录中的 `env.sh`。任务 CLI 根据本轮派发的实现确定网表、SDC 和 SDF 的路径。`LIB_DB` 是链接库路径的 Tcl 列表，`STRIP_PATH` 指定 SAIF 数据中采集的 DUT 层次。 |
 | 仿真与功耗实验 | 仿真的 `env.sh` 提供 `UVM_HOME` 和运行设置；功耗实验的编译、运行脚本负责提供仿真器、模型文件及工作负载配置。 |
 
 修改已导出的变量不会更新已有 `config.tcl`。复用工作目录或更换资源时，应检查任务实际生效的配置。

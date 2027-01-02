@@ -270,3 +270,14 @@ def test_carry_does_not_walk_run_history(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "rglob", _traverse)
     store.carry_self(tmp_path / "m", "synthesis", wd)
     assert (wd / "reports/area.rpt").read_text() == "measurement"
+
+
+def test_reference_to_a_whole_run_is_not_a_single_historical_input(tmp_path):
+    task = canon(tmp_path, "Design/synthesis")
+    (task / "runs/1").mkdir(parents=True)
+    (task / "previous").symlink_to("runs/1")
+    wd = task / "runs/2"
+    wd.mkdir()
+    with pytest.raises(ValueError):
+        store.carry_self(tmp_path / "m", "synthesis", wd)
+    assert not list(wd.iterdir())

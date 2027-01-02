@@ -237,8 +237,11 @@ def test_reprepare_preserves_authored_setup_and_refreshes_upstream_inputs(tmp_pa
     (rtl / "rtl-files.json").write_text('{"files":["src/new.sv"]}')
     seed = workdir.parents[2] / "specification/constraints/dut.sgdc"
     seed.write_text("current_design dut\nclock -name clk -period 20\n")
+    runner = workdir / "scripts/run_spyglass.sh"
+    runner.chmod(0o640)
     r2 = run(workdir, main)
     assert r2.returncode == 0, r2.stderr
+    assert runner.stat().st_mode & 0o777 == 0o640
     for name in authored:
         assert (workdir / name).read_text() == "# MY_TOP is authored literal\n"
     assert "src/new.sv" in (workdir / "scripts/filelist.txt").read_text()

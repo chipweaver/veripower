@@ -60,9 +60,9 @@ OUTPUTS = {
         "Design/specification/constraints/top.sgdc",
     ],
     "simulation-plan": [
-        "Verification/simulation-plan/verification-plan.md",
-        "Verification/simulation-plan/tb-scaffold.json",
-        "Verification/simulation-plan/sequences.json",
+        "Verification/simulation-plan/plan/verification-plan.md",
+        "Verification/simulation-plan/plan/tb-scaffold.json",
+        "Verification/simulation-plan/plan/sequences.json",
     ],
     "rtl-design": [
         "Design/rtl-design/src",
@@ -247,7 +247,7 @@ def test_step1_scaffold_fix_keeps_upstream_proofs_valid(tmp_path, monkeypatch):
         assert facts.proof_valid(m, evs, rule), f"{rule} should start valid"
 
     # scaffold-only change: drift simulation-plan's tb-scaffold.json.
-    mk(m, "Verification/simulation-plan/tb-scaffold.json", "scaffold-v2")
+    mk(m, "Verification/simulation-plan/plan/tb-scaffold.json", "scaffold-v2")
     evs = store.read_events(m)
 
     # BINDING: lint / synth / timing proofs stay valid (no scaffold in their inputs).
@@ -261,9 +261,10 @@ def test_step1_scaffold_fix_keeps_upstream_proofs_valid(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "owner,artifact,expected",
     [
-        ("simulation-plan", "tb-scaffold.json", (False, True)),
-        ("simulation-plan", "sequences.json", (False, True)),
-        ("simulation-plan", "verification-plan.md", (False, True)),
+        ("simulation-plan", "plan/tb-scaffold.json", (False, True)),
+        ("simulation-plan", "plan/sequences.json", (False, True)),
+        ("simulation-plan", "plan/verification-plan.md", (False, True)),
+        ("simulation-plan", "plan-review/decisions.md", (True, True)),
         ("power-analysis", "power-scenarios.json", (True, False)),
         ("power-analysis", "analysis.md", (True, False)),
     ],
@@ -732,9 +733,7 @@ def test_forward_redispatch_scope_names_the_drifted_inputs(tmp_path, monkeypatch
 
 
 def test_first_dispatch_carries_no_narrowing_key(tmp_path, monkeypatch):
-    """Shape 1 — a first delivery (no prior rtl-design outcome): `inputs` alone. The absent
-    narrowing keys are what send the skill to full scope; it then tells that apart from a
-    re-verify by whether the workdir already holds its own prior products."""
+    """A first delivery has neither a prior delivery nor a narrowed scope."""
     monkeypatch.chdir(tmp_path)
     m = "fwd-first"
     mk(m, "intent/brainstorm.md", "b1")
@@ -756,8 +755,6 @@ def test_reverify_dispatch_carries_no_narrowing_key(tmp_path, monkeypatch):
     d = kernel.cmd_dispatch(m, "specification", None)
     assert d["ok"], d
     assert list(dispatch_doc(m, d["workdir"])) == ["inputs"]
-    # carry_self brought the prior round's products in: that is the disk fact the skill
-    # branches on, and it is what makes this shape distinguishable from a first delivery.
     assert (Path(m) / d["workdir"] / "design.md").is_file()
 
 

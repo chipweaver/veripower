@@ -645,6 +645,7 @@ def test_publication_preserves_authored_helpers_and_reusable_products(tmp_path):
         "result.json.tmp",
         "dispatch.json",
         "runs/1/old",
+        "__pycache__/model.pyc",
         "work/cache",
         ".pending/idle/power_flat.rpt",
     ):

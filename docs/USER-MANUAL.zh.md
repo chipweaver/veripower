@@ -54,7 +54,7 @@ workspace_dir/
 - 各项参考材料的用途，包括已有 RTL 或测试。
 - 尚未确定的设计选择、委托 agent 作出的决定，以及明确不设限制的指标。
 
-在需求中引用参考文件时，请将文件本身复制到 `intent/`。对于符号链接，流程只跟踪目标路径，无法识别目标文件的内容变化。
+在需求中引用参考文件时，请将文件本身复制到 `intent/`。流程会跟踪符号链接的目标路径及其指向的内容，但只备份链接不会保存外部文件。
 
 如果需求尚未明确，可以在独立会话中请 agent 协助梳理。
 
@@ -134,9 +134,9 @@ targets:
 | 任务与复核内容 | 目录 | 优先查看 |
 |---|---|---|
 | `specification`：方案说明与需求台账 | `Design/specification/` | `design.md`、`requirements.json` |
-| `simulation-plan`：验证规划 | `Verification/simulation-plan/` | `verification-plan.md` |
+| `simulation-plan`：验证规划 | `Verification/simulation-plan/` | `plan/verification-plan.md` 及 `plan/` 下的配套材料 |
 | `rtl-design`：RTL 实现 | `Design/rtl-design/` | `src/`、`rtl-files.json` |
-| `simulation`：功能仿真 | `Verification/simulation/` | `case-results-summary.md`、`structural-coverage.json`、`check-review.md` |
+| `simulation`：功能仿真 | `Verification/simulation/` | `case-results-summary.md`、`structural-coverage.json`、`check-review.md`、`logs/` |
 | `lint-cdc`：Lint / CDC | `Design/lint-cdc/` | `lint-report.txt`、`cdc-report.txt` |
 | `synthesis`：逻辑综合 | `Design/synthesis/` | `out/`、`reports/` |
 | `timing-analysis`：时序分析 | `Design/timing-analysis/` | `timing-report.txt` |
@@ -156,9 +156,13 @@ targets:
 
 ### 保存工程
 
-保留原始需求、设计与验证源码、约束，以及复核交付所需的证据。发布的 RTL、UVM 源码、约束、网表和报告，配齐所需文件、库和环境配置后，可以在 VeriPower 之外使用。
+保留原始需求、设计与验证源码、约束，以及复核交付所需的证据。发布的 RTL、UVM 源码、约束、网表和报告，配齐所需文件、库和环境配置后，可以在 VeriPower 之外使用。交付中的符号链接及其目标必须由同一任务一并交付，不能只把目标留在运行目录中。
+
+如需保留编译现场，请在重跑任务前单独归档。所有运行收取完毕、该任务新一轮通过且结论仍有效时，VeriPower 可能清理该任务以往交付中未发布、未被引用的构建产物：Lint/CDC 的 `spyglass_work/**/*.sdb`，仿真的 `simv`、`simv.daidir/` 和 `csrc/`，以及功耗分析的 `work/`。源码和证据请存放在这些路径之外。
 
 需要保存可继续工作的工程时，先等待正在执行的工作结束，再为整个工程工作目录保存独立副本，包括 `events.jsonl`、已发布结果和 `runs/`，同时保存工具与库的配置。发布文件与运行文件可能通过硬链接共享内容，因此归档副本必须独立于工作中的原件。
+
+本版将验证计划及其配套材料放在 `plan/` 下，并改变了目录和符号链接的指纹计算方式。请保留原版本用于复核旧工程；升级后，原有结论可能显示为已过期，原验收决定也可能不再适用。
 
 ## 5. 继续与修订工程
 

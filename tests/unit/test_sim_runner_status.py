@@ -63,7 +63,6 @@ sys.exit({exit_code})
         "MODULE": "probe",
         "TOP": "probe",
         "RUN_LOG_DIR": "logs",
-        "SIMV": "simv",
         "SIM_JOBS": "2",
     }
     r = subprocess.run(
@@ -128,7 +127,6 @@ Path(arg('+IPD_STATUS_PATH=')).write_text(status+'\\n')
         "MODULE": "probe",
         "TOP": "probe",
         "RUN_LOG_DIR": "logs",
-        "SIMV": "simv",
         "SIM_JOBS": "2",
     }
     r = subprocess.run(

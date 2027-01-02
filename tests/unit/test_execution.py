@@ -22,6 +22,7 @@ def prepare(tmp_path, task, mode):
     (wd / "config.tcl").write_text("# configured inputs\n")
     (wd / "extra").mkdir()
     (wd / "extra/settings.txt").write_text("authored input")
+    (wd / "settings").symlink_to("extra/settings.txt")
     if task == "synthesis":
         (wd / "scripts").mkdir()
         (wd / "work").mkdir()
@@ -62,6 +63,8 @@ def prepare(tmp_path, task, mode):
         "#!/usr/bin/env python3\nfrom pathlib import Path\nimport shutil,time\n" + body
     )
     code += "assert Path('extra/settings.txt').read_text() == 'authored input'\n"
+    code += "Path('settings').write_text('updated')\n"
+    code += "assert Path('extra/settings.txt').read_text() == 'updated'\n"
     code += "Path('config.tcl').write_text('attempt copy only')\n"
     if mode == "tool-error":
         code += "print('Error: failed calculation')\n"
@@ -90,6 +93,7 @@ def test_only_completed_measurements_are_published(tmp_path, task, mode):
     assert (rc == 0) == (mode == "success")
     assert not (wd / "result.json").exists()
     assert (wd / "config.tcl").read_text() == "# configured inputs\n"
+    assert (wd / "extra/settings.txt").read_text() == "authored input"
     if mode == "success":
         assert (wd / product).is_file()
         assert not (wd / ".pending").exists()

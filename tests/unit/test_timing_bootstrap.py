@@ -114,12 +114,12 @@ def test_deploys_and_substitutes(tmp_path):
     assert r.returncode == 0, r.stderr
     tcl = (workdir / "run_sta.tcl").read_text()
     assert (
-        "asic/packet_engine" in (workdir / "config.tcl").read_text()
+        "asic/packet_engine" in (workdir / "implementation.tcl").read_text()
     )  # NETLIST_DIR substituted (abs, contains asic/<m>)
     assert (
         "MY_MODULE" not in tcl and "MY_NETLIST" not in tcl and "MY_WORKDIR" not in tcl
     )
-    cfg = (workdir / "config.tcl").read_text()
+    cfg = (workdir / "implementation.tcl").read_text()
     assert 'set TOP "packet_engine"' in cfg  # MY_TOP substituted
     assert "MY_TOP" not in cfg
 
@@ -132,7 +132,7 @@ def test_workdir_and_netlist_dir_are_absolute(tmp_path):
     # from any CWD and PT's auto-logs land inside the gitignored workdir.
     assert "set WORKDIR [pwd]" in tcl
     # module root is a path-prefix of the (absolute) synthesis task root NETLIST_DIR
-    assert str(tmp_path / "asic" / m) in (workdir / "config.tcl").read_text()
+    assert str(tmp_path / "asic" / m) in (workdir / "implementation.tcl").read_text()
     assert "set WORKDIR     asic/" not in tcl  # the old tree-root-relative form is gone
 
 
@@ -148,7 +148,7 @@ def test_run_sta_reads_absolute_netlist_from_dispatch_json(tmp_path):
     r = run(workdir, main)
     assert r.returncode == 0, r.stderr
     sta = (workdir / "run_sta.tcl").read_text()
-    assert str(synth_root) in (workdir / "config.tcl").read_text()
+    assert str(synth_root) in (workdir / "implementation.tcl").read_text()
     assert (
         "MY_MODULE_ROOT" not in sta
         and "MY_NETLIST_DIR" not in sta
@@ -249,15 +249,34 @@ def test_library_path_remains_one_tcl_argument(tmp_path):
     library = tmp_path / "cell library.db"
     library.write_text("library input")
     assert run(workdir, main, lib_db=str(library)).returncode == 0
-    (workdir / "probe.tcl").write_text("""proc read_verilog args {return 1}
-proc link_design args {
+    other = tmp_path / "revised implementation"
+    (other / "out").mkdir(parents=True)
+    for suffix in ("v", "sdc"):
+        (other / f"out/new_syn.{suffix}").write_text("new")
+    (workdir / "dispatch.json").write_text(
+        json.dumps({"inputs": {"netlist": str(other)}})
+    )
+    assert run(workdir, main).returncode == 0
+    (
+        workdir / "probe.tcl"
+    ).write_text("""proc read_verilog path {puts "IN:$path"; return 1}
+proc link_design top {
+    puts "IN:$top"
+    puts "IN:[lindex $::link_library 1]"
     if {[llength $::target_library] != 1 || [llength $::link_library] != 2} {exit 3}
     if {[lindex $::target_library 0] ne $::LIB_DB} {exit 4}
-    exit 0
+    return 1
 }
+proc read_sdc path {puts "IN:$path"; exit 0}
 source run_sta.tcl
 """)
     probe = subprocess.run(
         ["tclsh", "probe.tcl"], cwd=workdir, capture_output=True, text=True
     )
     assert probe.returncode == 0, probe.stderr
+    assert [s[3:] for s in probe.stdout.splitlines() if s.startswith("IN:")] == [
+        str(other / "out/new_syn.v"),
+        "new",
+        str(library),
+        str(other / "out/new_syn.sdc"),
+    ]

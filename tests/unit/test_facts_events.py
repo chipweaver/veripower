@@ -29,6 +29,9 @@ def test_append_and_read_roundtrip(tmp_path, monkeypatch):
     )
     evs = store.read_events("m")
     assert len(evs) == 1 and evs[0]["ts"] == TS and evs[0]["type"] == "dispatch"
+    reason = "first\u2028second"
+    append("m", dict(type="signoff", provenance="fixture", reason=reason))
+    assert store.read_events("m")[1]["reason"] == reason
 
 
 def test_append_rejects_schema_violation(tmp_path, monkeypatch):
@@ -60,7 +63,7 @@ def test_run_number_and_in_flight(tmp_path, monkeypatch):
         )
         == 1
     )
-    assert facts.in_flight(evs) == [{"rule": "rtl-design", "run": 1}]
+    assert facts.in_flight(evs) == [evs[0]]
     append(
         "m",
         {

@@ -74,9 +74,9 @@ existing specification. Cover the following points.
 - The role of each reference, including any existing RTL or tests.
 - Open design choices, decisions you delegate, and targets intentionally left unconstrained.
 
-Cite each reference in the requirements and copy the file into `intent/` so
-the flow can track changes to its contents. For symbolic links, the flow
-tracks only the target path.
+Cite each reference in the requirements and copy the file into `intent/`.
+The flow tracks both a symbolic link's target path and the contents it reaches,
+but backing up the link alone does not save an external file.
 
 If the requirements are still taking shape, start a separate session and ask
 the agent to help refine them.
@@ -186,9 +186,9 @@ Each task's `result.json` records its verdict and the artifacts actually publish
 | Task and review area | Directory | Files to start with |
 |---|---|---|
 | `specification` — Design description and requirements ledger | `Design/specification/` | `design.md`, `requirements.json` |
-| `simulation-plan` — Verification planning | `Verification/simulation-plan/` | `verification-plan.md` |
+| `simulation-plan` — Verification planning | `Verification/simulation-plan/` | `plan/verification-plan.md` and supporting files under `plan/` |
 | `rtl-design` — RTL implementation | `Design/rtl-design/` | `src/`, `rtl-files.json` |
-| `simulation` — Functional simulation | `Verification/simulation/` | `case-results-summary.md`, `structural-coverage.json`, `check-review.md` |
+| `simulation` — Functional simulation | `Verification/simulation/` | `case-results-summary.md`, `structural-coverage.json`, `check-review.md`, `logs/` |
 | `lint-cdc` — Lint / CDC | `Design/lint-cdc/` | `lint-report.txt`, `cdc-report.txt` |
 | `synthesis` — Logic synthesis | `Design/synthesis/` | `out/`, `reports/` |
 | `timing-analysis` — Timing analysis | `Design/timing-analysis/` | `timing-report.txt` |
@@ -224,13 +224,25 @@ new task conclusions need a new acceptance when that is in scope.
 Keep the requirements, design and verification sources, constraints and evidence
 needed to review the delivery. The published RTL, UVM sources, constraints,
 netlist and reports can be used outside VeriPower with their required files,
-libraries and environment settings.
+libraries and environment settings. Include symbolic link targets in the same
+task delivery, not just in the run directory.
+
+Archive any builds you need before rerunning a task. Once all runs have been
+collected and the task has a valid new pass, VeriPower may remove private,
+unreferenced build outputs from its earlier deliveries: Lint/CDC
+`spyglass_work/**/*.sdb`, simulation `simv`, `simv.daidir/` and `csrc/`, and
+power analysis `work/`. Keep source files and evidence outside these paths.
 
 To preserve a project you can resume, wait for active work to end and save an
 independent copy of the entire engineering workspace, including `events.jsonl`, the
 published results and `runs/`. Retain the tool and library configuration too.
 Published and run files can share content through hard links, so the archive
 must be independent of the working copy.
+
+The verification plan now lives under `plan/`, and directory and symbolic link
+fingerprints have changed. Keep the original runtime for reviewing older projects:
+after an upgrade, earlier results may
+appear stale and the original signoff may no longer apply.
 
 ## 5. Continue or revise a project
 

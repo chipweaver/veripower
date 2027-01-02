@@ -65,7 +65,14 @@ p = next(x.split('=', 1)[1] for x in sys.argv if x.startswith('+IPD_STATUS_PATH=
 Path(p).write_text('PASS\\n')
 """)
     (wd / "simv").chmod(0o755)
-    return {**os.environ, "UVM_HOME": str(wd), "SEED": "11", "PYTHON": sys.executable}
+    return {
+        **os.environ,
+        "UVM_HOME": str(wd),
+        "SEED": "11",
+        "PYTHON": sys.executable,
+        "SIMV": "unrelated",
+        "COV_DB": "unrelated",
+    }
 
 
 def run(wd, env, mode):
@@ -156,16 +163,22 @@ def test_make_entrypoint_invokes_coverage_for_the_requested_operation(tmp_path, 
         # The controlled tool records its invocation and returns an error.
         assert process.returncode != 0
         arguments = (tmp_path / "urg-args").read_text().splitlines()
+        assert arguments[arguments.index("-dir") + 1] == "cov_elab.vdb"
         assert arguments[-4:] == ["-report", "cov_merge", "-format", "text"]
         assert not (tmp_path / "structural-coverage.json").exists()
 
 
 def test_compile_receives_the_tb_include_and_dpi_flags(tmp_path):
     env = setup(tmp_path)
+    env.pop("RUN_LOG_DIR", None)
+    env.pop("COMPILE_LOG", None)
     with (tmp_path / "env.sh").open("a") as stream:
         stream.write('vcs() { printf "%s\\n" "$@" > compiler-args; return 7; }\n')
     assert run(tmp_path, env, "simv").returncode != 0
     arguments = (tmp_path / "compiler-args").read_text().splitlines()
+    assert arguments[arguments.index("-l") + 1] == "logs/compile.log"
+    assert arguments[arguments.index("-cm_dir") + 1] == "cov_elab"
+    assert arguments[arguments.index("-o") + 1] == "simv"
     cflags = [
         value
         for index, value in enumerate(arguments)
@@ -174,3 +187,11 @@ def test_compile_receives_the_tb_include_and_dpi_flags(tmp_path):
     assert cflags == [f"-I{tmp_path}/tb/uvm/refmodel", "-std=gnu99", "-DVCS"]
     assert "+vpi" in arguments
     assert str(tmp_path / "src/dpi/uvm_dpi.cc") in arguments
+
+
+def test_clean_removes_default_build_not_environment_override(tmp_path):
+    env = setup(tmp_path)
+    (tmp_path / "unrelated").write_text("authored")
+    assert run(tmp_path, env, "clean").returncode == 0
+    assert not (tmp_path / "simv").exists()
+    assert (tmp_path / "unrelated").read_text() == "authored"

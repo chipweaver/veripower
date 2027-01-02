@@ -183,6 +183,7 @@ def test_info_severity_does_not_gate(tmp_path):
 
 def test_enumerate_artifacts_present_only_no_self(tmp_path):
     (tmp_path / "scripts").mkdir()
+    (tmp_path / "__pycache__").mkdir()
     for rel in [
         "scripts/constraints.sgdc",
         "lint-report.txt",
@@ -193,6 +194,7 @@ def test_enumerate_artifacts_present_only_no_self(tmp_path):
         (tmp_path / rel).write_text("x")
     (tmp_path / "result.json").write_text("{}")  # must NOT self-list
     paths = [a["path"] for a in rb.enumerate_artifacts(tmp_path)]
+    assert "__pycache__" not in paths
     assert "scripts" in paths  # Iron Rule: warm-start anchor
     assert "lint-violations.json" in paths and "cdc-report.txt" in paths
     assert "result.json" not in paths

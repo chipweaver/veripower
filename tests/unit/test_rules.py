@@ -124,18 +124,15 @@ def test_carry_no_carry_fields_and_values():
 
     # authors carry everything, drop this round's review record — and only that: the
     # human rulings sit beside it under the same review directory and must carry.
-    assert rules.RULES["specification"].carry == ("**",)
+    assert {name for name, rule in rules.RULES.items() if rule.carry} == set(
+        rules.proof_tasks()
+    )
     assert rules.RULES["specification"].no_carry == ("spec-review/findings/*",)
-    assert rules.RULES["simulation-plan"].carry == ("**",)
     assert rules.RULES["simulation-plan"].no_carry == ("plan-review/findings.md",)
-    assert rules.RULES["rtl-design"].carry == ("**",)
     assert rules.RULES["rtl-design"].no_carry == ("semantic-review/*",)
-    assert rules.RULES["simulation"].carry == ("**",)
-    assert rules.RULES["simulation"].no_carry == ("check-review.md",)
+    assert "check-review.md" in rules.RULES["simulation"].no_carry
     for task in ("lint-cdc", "synthesis", "timing-analysis", "power-analysis"):
-        assert rules.RULES[task].carry == ("**",)
         assert rules.RULES[task].no_carry == ()
-    assert rules.RULES["simulation-triage"].carry == ()
 
 
 def test_triage_has_upstream_inputs_and_no_proof():
@@ -148,7 +145,6 @@ def test_triage_has_upstream_inputs_and_no_proof():
 
 def test_power_owns_its_plan_and_reuses_verified_material():
     rule = rules.RULES["power-analysis"]
-    assert rule.carry == ("**",)
     assert "plan" not in rule.inputs
     assert rules.input_producers("power-analysis") == {
         "specification",

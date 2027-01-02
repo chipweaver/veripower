@@ -157,9 +157,9 @@ TASK_FILES = {
         "constraints/top.sgdc": "# sgdc",
     },
     "simulation-plan": {
-        "verification-plan.md": "plan v1",
-        "tb-scaffold.json": "{}",
-        "sequences.json": "[]",
+        "plan/verification-plan.md": "plan v1",
+        "plan/tb-scaffold.json": "{}",
+        "plan/sequences.json": "[]",
     },
     "rtl-design": {
         "src/top.v": "module top; endmodule",
@@ -343,7 +343,7 @@ def test_signoff_stays_bound_to_the_accepted_evidence(tmp_path, monkeypatch):
     assert _status()
 
     events = store.read_events(module)
-    wd = Path(module) / facts.run_workdir(events, "power-analysis", 1)
+    wd = Path(module) / facts.dispatch_for(events, "power-analysis", 1)["workdir"]
     (wd / "reports_ptpx/run1/power_hier.rpt").write_text("changed measurement")
     assert kernel.cmd_reap(module, "power-analysis", 1)["ok"]
     assert facts.signoff_gate(module, store.read_events(module)) is None
@@ -354,6 +354,10 @@ def test_signoff_stays_bound_to_the_accepted_evidence(tmp_path, monkeypatch):
     files = dict(TASK_FILES["power-analysis"])
     files["reports_ptpx/run1/power_hier.rpt"] = "new run measurement"
     assert dispatch_write_reap(tmp_path, module, "power-analysis", files)["ok"]
+    assert not kernel.cmd_reap(module, "power-analysis", 1)["ok"]
+    assert (
+        wd.parents[1] / "reports_ptpx/run1/power_hier.rpt"
+    ).read_text() == "new run measurement"
     assert facts.signoff_gate(module, store.read_events(module)) is None
     assert not _status()
     _sign()
@@ -475,7 +479,7 @@ def test_triage_splits_one_analysis_into_one_diagnosis_per_root_cause(
         task_specific={
             "findings": [
                 {
-                    "anchor": "verification-plan.md:88",
+                    "anchor": "plan/verification-plan.md:88",
                     "cases": ["t1"],
                     "root_cause": "simulation-plan",
                     "reason": "no testpoint drives the back-to-back case",
@@ -487,7 +491,7 @@ def test_triage_splits_one_analysis_into_one_diagnosis_per_root_cause(
                     "reason": "the divider stalls one cycle short",
                 },
                 {
-                    "anchor": "sequences.json:12",
+                    "anchor": "plan/sequences.json:12",
                     "cases": ["t3"],
                     "root_cause": "simulation-plan",
                     "reason": "the sequence never raises backpressure",
@@ -807,6 +811,8 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
     # Unchanged collection does not add a diagnosis.
     assert [d["subject"]["outcome_run"] for d in diags] == [5, 9]
     # Changed evidence in the old run still refers to that run's original subject.
+    latest = Path(d2["workdir"]).parents[1] / "result.json"
+    saved = latest.read_bytes()
     write_triage_result(
         module,
         d1["workdir"],
@@ -824,6 +830,7 @@ def test_re_reap_old_triage_run_uses_its_own_sim_run(tmp_path, monkeypatch):
     assert kernel.cmd_reap(module, "simulation-triage", d1["run"])["ok"]
     diags = [e for e in store.read_events(module) if e["type"] == "diagnosis"]
     assert diags[-1]["subject"]["outcome_run"] == 5
+    assert latest.read_bytes() == saved
 
 
 def test_dispatch_consumer_in_virgin_module_rejected(tmp_path, monkeypatch):
@@ -1245,8 +1252,11 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
         "task": "simulation",
         "produced_at": utc_timestamp(),
         "status": "fail",
+        # A failed compile produces no new regression summary.
         "artifacts": [
-            {"path": p} for p in [*TASK_FILES["simulation"], "tb/uvm/check.sv"]
+            {"path": p}
+            for p in [*TASK_FILES["simulation"], "tb/uvm/check.sv"]
+            if p != "case-results-summary.md"
         ],
         "task_specific": {
             "fix_owner": "simulation",
@@ -1256,6 +1266,9 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
     if source != "task":
         result["task_specific"].pop("fix_owner")
     write_file(module, d["workdir"] + "/tb/uvm/check.sv", "endend\n")
+    write_file(module, d["workdir"] + "/author_tb.py", "generate()")
+    write_file(module, d["workdir"] + "/simv", "old")
+    assert not (Path(d["workdir"]) / "case-results-summary.md").exists()
     write_file(module, d["workdir"] + "/result.json", json.dumps(result))
     assert (
         run_json(
@@ -1327,9 +1340,18 @@ def test_cli_local_tb_repair_preserves_upstream_and_resumes(
     dispatch = json.loads(
         (Path(module) / repair["workdir"] / "dispatch.json").read_text()
     )
-    assert any(f"runs/{d['run']}/result.json" in p for p in dispatch["caused_by"])
+    failure = Path(d["workdir"]) / "result.json"
+    assert failure in [Path(module).resolve() / p for p in dispatch["caused_by"]]
     assert run_json(tmp_path, "decide", "--workspace", module)["action"] == "YIELD"
+    assert (failure.parent / "author_tb.py").read_text() == "generate()"
+    assert not (Path(repair["workdir"]) / "author_tb.py").exists()
+    assert not (Path(repair["workdir"]) / "simv").exists()
+    assert not (failure.parents[2] / "author_tb.py").exists()
     write_file(module, repair["workdir"] + "/tb/uvm/check.sv", "// repaired checker\n")
+    write_file(
+        module, repair["workdir"] + "/case-results-summary.md", "new regression passed"
+    )
+    result["artifacts"].append({"path": "case-results-summary.md"})
     result.update(status="pass", produced_at=utc_timestamp(), task_specific={})
     write_file(module, repair["workdir"] + "/result.json", json.dumps(result))
     assert (

@@ -906,9 +906,9 @@ OUTPUTS = {
         "Design/specification/constraints/top.sgdc",
     ],
     "simulation-plan": [
-        "Verification/simulation-plan/verification-plan.md",
-        "Verification/simulation-plan/tb-scaffold.json",
-        "Verification/simulation-plan/sequences.json",
+        "Verification/simulation-plan/plan/verification-plan.md",
+        "Verification/simulation-plan/plan/tb-scaffold.json",
+        "Verification/simulation-plan/plan/sequences.json",
     ],
     "rtl-design": [
         "Design/rtl-design/src",
@@ -1219,6 +1219,7 @@ def test_signoff_gate_blocks_on_a_file_the_task_never_delivered(tmp_path, monkey
     gate = facts.signoff_gate("m", store.read_events("m"))
     assert gate is not None
     assert "unrecorded file" in gate and "sneaky.vh" in gate
+    assert decide_all("m", closing=True)["action"] == "ESCALATE"
 
 
 def test_a_file_added_inside_the_delivered_tree_invalidates_at_once(
@@ -1274,3 +1275,18 @@ def test_decide_signoff_escalate_carries_no_basis(tmp_path, monkeypatch):
     mk("m", "Design/specification/unrecorded.md", "not delivered")
     a = decide_all("m", closing=True)
     assert a["action"] == "ESCALATE" and "basis" not in a
+
+
+def test_closing_does_not_verify_the_same_proof_twice(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    build_all_valid("m", 1)
+    checked = set()
+    verify = facts.proof_valid
+
+    def observe(workspace, events, proof):
+        assert proof not in checked
+        checked.add(proof)
+        return verify(workspace, events, proof)
+
+    monkeypatch.setattr(facts, "proof_valid", observe)
+    assert decide_all("m", closing=True)["action"] == "DONE"

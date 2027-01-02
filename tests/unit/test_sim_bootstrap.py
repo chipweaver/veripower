@@ -29,7 +29,7 @@ def mirror(
 ):
     """Seed the upstream rtl-design references + a tb-scaffold.json (`top`
     field) under a tmp design-tree root, and pre-populate workdir/dispatch.json
-    (rtl/plan/scaffold keys) the way kernel.py dispatch injects it at dispatch time
+    (rtl/plan/spec keys) the way kernel.py dispatch injects it at dispatch time
     (+ carry_self, which would already have placed any carried TB directly into
     workdir before this verb runs). Returns
     (main, workdir, module); deploy tests run `main` (the real shipped skill) with
@@ -41,8 +41,8 @@ def mirror(
     rtl.mkdir(parents=True)
     (rtl / "rtl-files.json").write_text(json.dumps(rtl_files))
     plan_root = tmp_path / "asic" / module / "Verification" / "simulation-plan"
-    plan_root.mkdir(parents=True)
-    (plan_root / "tb-scaffold.json").write_text(
+    (plan_root / "plan").mkdir(parents=True)
+    (plan_root / "plan/tb-scaffold.json").write_text(
         json.dumps({"top": scaffold_top, "module": scaffold_top})
     )
     spec_root = tmp_path / "asic" / module / "Design" / "specification"
@@ -99,7 +99,6 @@ def mirror(
                 "inputs": {
                     "rtl": str(rtl),
                     "plan": str(plan_root),
-                    "scaffold": str(plan_root),
                     "spec": str(spec_root),
                 }
             }
@@ -202,8 +201,9 @@ def test_bootstrap_renders_scaffold_when_given(tmp_path):
             }
         ],
     }
-    plan_dir = wd.parent  # any readable dir doubles as the plan dir
-    plan_dir.mkdir(parents=True, exist_ok=True)
+    plan_dir = (
+        Path(json.loads((wd / "dispatch.json").read_text())["inputs"]["plan"]) / "plan"
+    )
     (plan_dir / "sequences.json").write_text(json.dumps(spec.pop("sequences")))
     (plan_dir / "tb-scaffold.json").write_text(json.dumps(spec))
     r = run(main, module, wd, "--plan", str(plan_dir))

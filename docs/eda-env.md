@@ -88,8 +88,8 @@ these settings in the task workdir, through the following entry points:
 | Work | Where the supplied task takes its settings |
 |---|---|
 | Synthesis | `config.tcl` supplies `LIB_DB` and `WIRE_LOAD_MODEL`. Bootstrap initializes these from the environment only when this file does not exist. |
-| Timing analysis | `config.tcl` supplies `LIB_DB`, along with the top and netlist location established from the task inputs. Bootstrap uses the environment's library setting only when creating the file. |
-| Power calculation | Source the workdir's `env.sh` before invoking the task CLI. `LIB_DB` is a Tcl list of linked library paths; `STRIP_PATH` identifies the captured DUT hierarchy in the SAIF data. |
+| Timing analysis | Bootstrap refreshes the top and netlist location in `implementation.tcl`. It initializes `LIB_DB` from the environment only when creating `config.tcl`. |
+| Power calculation | Source the workdir's `env.sh` before execution. The CLI resolves the netlist, SDC and SDF from the current dispatch. `LIB_DB` is a Tcl list of linked library paths; `STRIP_PATH` identifies the captured DUT hierarchy in the SAIF data. |
 | Simulation and power experiments | Simulation's `env.sh` provides `UVM_HOME` and run settings. The authored power experiment's compile/run scripts provide its simulator, model files and workload setup. |
 
 Changing an exported value does not update an existing `config.tcl`. Inspect

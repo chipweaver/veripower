@@ -586,6 +586,7 @@ def test_numeric_and_agent_judged_rows_can_coexist(tmp_path):
 
 
 def test_enumerate_artifacts_present_only_no_self(tmp_path):
+    (tmp_path / "__pycache__").mkdir()
     for rel in ["run_sta.tcl", "config.tcl", "timing-report.txt"]:
         (tmp_path / rel).write_text("x")
     (tmp_path / "result.json").write_text("{}")  # must NOT self-list

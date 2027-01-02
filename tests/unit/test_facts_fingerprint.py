@@ -64,14 +64,18 @@ def test_dir_merkle_order_independent(tmp_path):
     assert facts.fingerprint(d2) == fp and fp.startswith("merkle:")
 
 
-def test_symlink_hashed_by_target_not_followed(tmp_path):
+def test_link_tracks_both_its_path_and_its_contents(tmp_path):
     (tmp_path / "real").write_text("payload")
     link = tmp_path / "lnk"
     os.symlink("real", link)
     fp_target_a = facts.fingerprint(link)
-    os.remove(link)
-    os.symlink("other", link)  # different target string, dangling
-    assert facts.fingerprint(link) != fp_target_a  # target string participates
+    (tmp_path / "real").write_text("changed")
+    assert facts.fingerprint(link) != fp_target_a
+    link.unlink()
+    link.symlink_to("other")
+    assert facts.fingerprint(link) == facts.UNKNOWN
+    (tmp_path / "other").write_text("payload")
+    assert facts.fingerprint(link) != fp_target_a
 
 
 def test_missing_is_unknown_and_never_matches(tmp_path):
@@ -81,7 +85,7 @@ def test_missing_is_unknown_and_never_matches(tmp_path):
     assert facts.versions_match("sha256:x", "sha256:x")
 
 
-def test_symlink_not_followed_and_no_collision(tmp_path):
+def test_symlink_and_file_have_distinct_versions(tmp_path):
     # file-first then link
     root = tmp_path / "r1"
     root.mkdir()

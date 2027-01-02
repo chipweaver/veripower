@@ -476,20 +476,25 @@ def test_boundary_defects_are_rejected_by_check_and_finalize(tmp_path, fault, fr
         ports.append(dict(ports[2]))
     elif fault == "missing-groups":
         del plan["agents"][0]["interface_groups"]
-    split(tmp_path, plan)
+    plan_dir = tmp_path / "plan"
+    plan_dir.mkdir()
+    split(plan_dir, plan)
     spec(tmp_path, top_io=ports)
     if fault == "missing-boundary":
         (tmp_path / "top-io.json").unlink()
     elif fault == "malformed-boundary":
         (tmp_path / "top-io.json").write_text("{invalid")
-    for verb, path_flag in (("check-scaffold", "--plan"), ("finalize", "--workdir")):
+    for verb, path_flag, path in (
+        ("check-scaffold", "--plan", plan_dir),
+        ("finalize", "--workdir", tmp_path),
+    ):
         p = subprocess.run(
             [
                 "python3",
                 str(MAIN),
                 verb,
                 path_flag,
-                str(tmp_path),
+                str(path),
                 "--spec",
                 str(tmp_path),
             ],

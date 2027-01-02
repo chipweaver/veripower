@@ -6,7 +6,6 @@ the module boundary.
 """
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -15,6 +14,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "framework" / "scripts"))
 
 import store
+
+
+def publish_lint(root, number):
+    task = Path(root) / "Design/lint-cdc"
+    run = task / "runs" / str(number)
+    manifest = json.loads((run / "result.json").read_bytes())
+    store.promote(task, run, manifest["artifacts"])
 
 
 class TestPromoteAtomic:
@@ -70,7 +76,7 @@ class TestPromoteAtomic:
         run_dir = self.setup_run(
             tmp_path, monkeypatch, "lint-cdc", 1, artifacts_list=["report.txt"]
         )
-        store.promote("foo", "lint-cdc", 1)
+        publish_lint("foo", 1)
         canonical_rj = Path(
             "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
         )
@@ -89,7 +95,7 @@ class TestPromoteAtomic:
         run_dir = self.setup_run(
             tmp_path, monkeypatch, "lint-cdc", 1, dir_artifacts=["reports"]
         )
-        store.promote("foo", "lint-cdc", 1)
+        publish_lint("foo", 1)
         canonical_dir = (
             Path(
                 "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
@@ -107,7 +113,7 @@ class TestPromoteAtomic:
         self.setup_run(
             tmp_path, monkeypatch, "lint-cdc", 1, artifacts_list=["report.txt"]
         )
-        store.promote("foo", "lint-cdc", 1)
+        publish_lint("foo", 1)
         # run 2 with different content
         run2 = (
             Path(
@@ -127,7 +133,7 @@ class TestPromoteAtomic:
             "task_specific": {"violations": []},
         }
         (run2 / "result.json").write_text(json.dumps(rj))
-        store.promote("foo", "lint-cdc", 2)
+        publish_lint("foo", 2)
         canonical_rj = Path(
             "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
         )
@@ -139,7 +145,7 @@ class TestPromoteAtomic:
         """second promote on a dir artifact must work
         (POSIX rename(2) on non-empty target returns ENOTEMPTY; need rmtree-then-rename)."""
         self.setup_run(tmp_path, monkeypatch, "lint-cdc", 1, dir_artifacts=["reports"])
-        store.promote("foo", "lint-cdc", 1)
+        publish_lint("foo", 1)
         # run 2 with different content in reports/
         run2 = (
             Path(
@@ -161,7 +167,7 @@ class TestPromoteAtomic:
             "task_specific": {"violations": []},
         }
         (run2 / "result.json").write_text(json.dumps(rj))
-        store.promote("foo", "lint-cdc", 2)  # KEY: should not raise ENOTEMPTY
+        publish_lint("foo", 2)  # KEY: should not raise ENOTEMPTY
         canonical_dir = (
             Path(
                 "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
@@ -180,7 +186,7 @@ class TestPromoteAtomic:
         self.setup_run(
             tmp_path, monkeypatch, "lint-cdc", 1, artifacts_list=["report.txt"]
         )
-        store.promote("foo", "lint-cdc", 1)
+        publish_lint("foo", 1)
         # run 2: artifact references non-existent file
         run2 = (
             Path(
@@ -201,7 +207,7 @@ class TestPromoteAtomic:
         (run2 / "result.json").write_text(json.dumps(rj))
         # promote should raise
         with pytest.raises((FileNotFoundError, OSError)):
-            store.promote("foo", "lint-cdc", 2)
+            publish_lint("foo", 2)
         # canonical still reflects run 1 (run 1's produced_at is 00:00, run 2's 01:00)
         canonical_rj = Path(
             "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
@@ -211,37 +217,26 @@ class TestPromoteAtomic:
         # .promote-tmp cleaned up
         assert not (canonical_rj.parent / ".promote-tmp").exists()
 
-    def test_promote_skips_self_listed_result_json(self, tmp_path, monkeypatch):
-        """A producer that self-lists result.json in artifacts[] must NOT crash
-        promote with FileExistsError — result.json is already hardlinked at the
-        top of the canonical view. Regression for the 11x promote_failed churn
-        when a later run omitted that artifact."""
+    def test_reject_self_listed_result_json(self, tmp_path, monkeypatch):
         run_dir = self.setup_run(
             tmp_path, monkeypatch, "lint-cdc", 1, artifacts_list=["result.json"]
         )
-        # Must not raise FileExistsError.
-        store.promote("foo", "lint-cdc", 1)
-        canonical_rj = Path(
-            "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
-        )
-        assert canonical_rj.exists()
-        # Single link — canonical result.json IS the run's result.json (same inode).
-        assert canonical_rj.stat().st_ino == (run_dir / "result.json").stat().st_ino
+        with pytest.raises(ValueError, match="result.json"):
+            publish_lint("foo", 1)
+        assert not (run_dir.parent.parent / "result.json").exists()
 
     @pytest.mark.parametrize(
         "bad_path", ["../escape.txt", "/etc/escape.txt", "sub/../../escape.txt", ".."]
     )
     def test_promote_rejects_traversal_path(self, tmp_path, monkeypatch, bad_path):
-        """Defense-in-depth: promote() itself rejects an artifacts[] path that
-        escapes runs/<N>/ (lexically), even though validate_result also rejects it
-        upstream. Mirrors the self-listing primitive guard in promote()."""
+        """A published name must be relative to the delivery."""
         run_dir = self.setup_run(tmp_path, monkeypatch, "lint-cdc", 1)
         rj = run_dir / "result.json"
         data = json.loads(rj.read_text())
         data["artifacts"] = [{"path": bad_path}]
         rj.write_text(json.dumps(data))
         with pytest.raises(ValueError, match="escapes run dir"):
-            store.promote("foo", "lint-cdc", 1)
+            publish_lint("foo", 1)
         # tmp cleaned up by the except-handler; canonical untouched
         assert not (
             Path(
@@ -250,56 +245,23 @@ class TestPromoteAtomic:
             / ".promote-tmp"
         ).exists()
 
-    def test_promote_symlink_does_not_traverse(self, tmp_path, monkeypatch):
-        """copy_artifact must not follow dir-symlinks during
-        recursive copy (would cause traversal outside runs/<N>/).
-        Symlinks are hardlinked at the symlink level (preserved as-is).
-        """
-        monkeypatch.chdir(tmp_path)
-        # Set up an external dir outside runs/
+    def test_promote_refuses_external_directory(self, tmp_path):
+        artifact = "reports"
         external = tmp_path / "external_dir"
         external.mkdir()
-        (external / "should_not_traverse.txt").write_text("EXTERNAL")
-        # Create a run with a symlinked dir artifact pointing outside
-        run_dir = (
-            Path(
-                "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
-            ).parent
-            / "runs"
-            / "1"
+        (external / "input.txt").write_text("EXTERNAL")
+        task = tmp_path / "Design/lint-cdc"
+        run = task / "runs/1"
+        run.mkdir(parents=True)
+        (run / "reports").symlink_to(external, target_is_directory=True)
+        (run / "result.json").write_text(
+            json.dumps({"artifacts": [{"path": artifact}]})
         )
-        run_dir.mkdir(parents=True)
-        (run_dir / "real_dir").mkdir()
-        (run_dir / "real_dir" / "child.txt").write_text("inside")
-        # symlink: run_dir/symlink_to_external → external
-        os.symlink(str(external), str(run_dir / "symlink_to_external"))
-        rj = {
-            "task": "lint-cdc",
-            "module": "foo",
-            "produced_at": "2026-04-27",
-            "status": "pass",
-            "artifacts": [{"path": "real_dir"}, {"path": "symlink_to_external"}],
-            "task_specific": {"violations": []},
-        }
-        (run_dir / "result.json").write_text(json.dumps(rj))
-        # promote should succeed without traversing into external/
-        store.promote("foo", "lint-cdc", 1)
-        # canonical/real_dir/child.txt copied (hardlink)
-        canonical = Path(
-            "foo", *store.rules.RULES["lint-cdc"].workdir_root, "result.json"
-        ).parent
-        assert (canonical / "real_dir" / "child.txt").exists()
-        # canonical/symlink_to_external is a symlink (preserved as-is, not traversed)
-        sym = canonical / "symlink_to_external"
-        assert sym.is_symlink()
-        # Must NOT have copied external/should_not_traverse.txt into canonical
-        import shutil
-
-        shutil.rmtree(str(external))
-        # symlink still exists (we hardlinked the symlink itself)
-        assert sym.is_symlink()
-        # but cannot follow it now (proves we didn't copy content)
-        assert not (sym / "should_not_traverse.txt").exists()
+        with pytest.raises(ValueError, match="reports"):
+            publish_lint(tmp_path, 1)
+        assert not (task / "reports").exists()
+        assert (external / "input.txt").read_text() == "EXTERNAL"
+        assert not list(task.glob(".promote-*"))
 
 
 @pytest.mark.parametrize(
@@ -316,7 +278,7 @@ def test_promote_overlapping_artifacts_once(tmp_path, artifacts):
     (run / "result.json").write_text(
         json.dumps({"artifacts": [{"path": p} for p in artifacts]})
     )
-    store.promote(tmp_path, "lint-cdc", 1)
+    publish_lint(tmp_path, 1)
     assert (tmp_path / "Design/lint-cdc/reports/summary.txt").read_text() == "report"
 
 
@@ -336,7 +298,7 @@ def test_failed_publish_restores_previous_view(tmp_path, monkeypatch, failed_mov
                 }
             )
         )
-    store.promote(tmp_path, "lint-cdc", 1)
+    publish_lint(tmp_path, 1)
     before = {
         name: (task / name).read_bytes()
         for name in ["result.json", "design.txt", "reports/summary.txt"]
@@ -353,29 +315,28 @@ def test_failed_publish_restores_previous_view(tmp_path, monkeypatch, failed_mov
 
     monkeypatch.setattr(store.os, "rename", _interrupt_move)
     with pytest.raises(OSError, match="injected move failure"):
-        store.promote(tmp_path, "lint-cdc", 2)
+        publish_lint(tmp_path, 2)
     assert {name: (task / name).read_bytes() for name in before} == before
     assert not list(task.glob(".promote-*"))
     assert (task / "runs/2/design.txt").read_text() == "design 2"
-    store.promote(tmp_path, "lint-cdc", 2)
+    publish_lint(tmp_path, 2)
     assert (task / "design.txt").read_text() == "design 2"
 
 
 def test_replacing_canonical_directory_symlink(tmp_path):
     task = tmp_path / "Design/lint-cdc"
-    external = tmp_path / "external"
-    external.mkdir()
-    (external / "keep.txt").write_text("keep")
     for number in (1, 2):
         run = task / "runs" / str(number)
-        run.mkdir(parents=True)
-        (run / "reports").symlink_to(external, target_is_directory=True)
+        (run / "checks").mkdir(parents=True)
+        (run / "checks/report").write_text(str(number))
+        (run / "reports").symlink_to("checks", target_is_directory=True)
         (run / "result.json").write_text(
-            json.dumps({"artifacts": [{"path": "reports"}]})
+            json.dumps({"artifacts": [{"path": "reports"}, {"path": "checks"}]})
         )
-        store.promote(tmp_path, "lint-cdc", number)
+        publish_lint(tmp_path, number)
     assert (task / "reports").is_symlink()
-    assert (external / "keep.txt").read_text() == "keep"
+    assert (task / "reports/report").read_text() == "2"
+    assert (task / "runs/1/reports/report").read_text() == "1"
 
 
 def test_artifact_cannot_replace_run_history(tmp_path):
@@ -385,7 +346,7 @@ def test_artifact_cannot_replace_run_history(tmp_path):
     envelope = json.dumps({"artifacts": [{"path": "runs"}]})
     (run / "result.json").write_text(envelope)
     with pytest.raises(ValueError, match="run storage"):
-        store.promote(tmp_path, "lint-cdc", 1)
+        publish_lint(tmp_path, 1)
     assert (run / "result.json").read_text() == envelope
     assert not list(run.parent.parent.glob(".promote-*"))
 
@@ -399,7 +360,7 @@ def test_failed_restoration_retains_staging_evidence(tmp_path, monkeypatch):
         (run / "result.json").write_text(
             json.dumps({"artifacts": [{"path": "design.txt"}]})
         )
-    store.promote(tmp_path, "lint-cdc", 1)
+    publish_lint(tmp_path, 1)
     rename = store.os.rename
 
     def _fail_publication_and_restoration(source, target):
@@ -409,10 +370,24 @@ def test_failed_restoration_retains_staging_evidence(tmp_path, monkeypatch):
 
     monkeypatch.setattr(store.os, "rename", _fail_publication_and_restoration)
     with pytest.raises(OSError, match="move unavailable"):
-        store.promote(tmp_path, "lint-cdc", 2)
+        publish_lint(tmp_path, 2)
     saved = list(task.glob(".promote-*/previous/design.txt"))
     assert len(saved) == 1 and saved[0].read_text() == "design 1"
     monkeypatch.setattr(store.os, "rename", rename)
-    store.promote(tmp_path, "lint-cdc", 2)
+    publish_lint(tmp_path, 2)
     assert (task / "design.txt").read_text() == "design 2"
     assert not list(task.glob(".promote-*"))
+
+
+def test_report_links_need_their_report_in_the_delivery(tmp_path):
+    task = tmp_path / "Design/lint-cdc"
+    run = task / "runs/1"
+    (run / "reports").mkdir(parents=True)
+    (run / "spyglass_work").mkdir()
+    (run / "spyglass_work/log").write_text("lint")
+    (run / "reports/log").symlink_to("../spyglass_work/log")
+    (run / "result.json").write_text("{}")
+    with pytest.raises(ValueError):
+        store.promote(task, run, [{"path": "reports"}])
+    store.promote(task, run, [{"path": "reports"}, {"path": "spyglass_work/log"}])
+    assert (task / "reports/log").read_text() == "lint"

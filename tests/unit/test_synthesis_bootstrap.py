@@ -135,8 +135,8 @@ def test_happy_path_substitutes_my_top(tmp_path):
     (rtl / "rtl-files.json").write_text(json.dumps({"files": ["top.v"]}))
     proc = run(skill_dst, workdir, "--top", "top")
     assert proc.returncode == 0, proc.stderr
-    env_sh = (workdir / "config.tcl").read_text()
-    assert "MY_TOP" not in env_sh and "top" in env_sh
+    loader = (workdir / "scripts/rtl_load.tcl").read_text()
+    assert 'set TOP "top"' in loader
     assert "MY_RTL_DIR" not in (workdir / "scripts" / "dc_run.tcl").read_text()
 
 
@@ -179,7 +179,7 @@ def test_top_read_from_manifest(tmp_path):
     (rtl / "rtl-files.json").write_text(json.dumps({"files": ["some_other_name.v"]}))
     assert run(skill_dst, workdir).returncode == 0  # no --top
     # manifest.module wins; the filelist basename is not consulted at all
-    assert "M_top" in (workdir / "config.tcl").read_text()
+    assert 'set TOP "M_top"' in (workdir / "scripts/rtl_load.tcl").read_text()
 
 
 def test_cant_read_top_fail_closed(tmp_path):
@@ -351,6 +351,7 @@ def test_loader_preserves_source_and_include_paths(tmp_path):
     p = subprocess.run(["tclsh", "probe.tcl"], cwd=wd, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     assert p.stdout.splitlines() == [
+        f"INCLUDE:{rtl}",
         f"INCLUDE:{rtl / include}",
         f"SOURCE:{rtl / source}",
     ]

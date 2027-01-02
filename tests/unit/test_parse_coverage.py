@@ -196,3 +196,20 @@ def test_report_without_line_coverage_is_judged_by_requested_metric(tmp_path, me
         ("present", True, 84.5),
         ("absent", False, None),
     ]
+
+
+def test_urg_reuses_branch_numbers_in_the_next_table():
+    lines = """Branch Coverage for Module : control
+10    if (enable)
+   -1-
+-1- Status
+1 Not Covered
+45    case (op)
+   -1-
+-1- Status
+WRITE Not Covered
+"""
+    assert [(r["line"], r["detail"]) for r in pc.parse_uncovered(lines)] == [
+        (10, "if (enable)"),
+        (45, "case (op): WRITE"),
+    ]
