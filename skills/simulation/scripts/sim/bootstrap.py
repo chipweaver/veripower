@@ -85,12 +85,10 @@ def run(workdir, scaffold=None) -> int:
         dest = tree_root / dest
     dest = Path(str(dest).rstrip("/"))
 
-    # The rtl-design / scaffold (simulation-plan) task roots are injected into
-    # dispatch.json (dispatch-time), not self-navigated via <module>/....
     inputs = json.loads((dest / "dispatch.json").read_text(encoding="utf-8"))["inputs"]
     rtl_dir = Path(inputs["rtl"])
 
-    plan = json.loads((Path(inputs["scaffold"]) / SCAFFOLD_NAME).read_text())
+    plan = json.loads((Path(inputs["plan"]) / "plan" / SCAFFOLD_NAME).read_text())
     top, prefix = plan["top"], plan["module"]
     for field, name in (("top", top), ("module", prefix)):
         if not IDENT_RE.match(name):

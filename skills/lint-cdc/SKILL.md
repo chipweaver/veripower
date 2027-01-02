@@ -10,7 +10,7 @@ requirements, RTL, constraint annotations and specification SGDC. Use carried ev
 implementation, setup and scope still apply; choose the checks the current task needs.
 
 Write under `{workdir}`; upstream inputs remain read-only. The framework carries published setup
-and reports into this directory, without the old verdict. Keep useful analysis in `evidence/`.
+and reports into this directory, without the old verdict. Keep useful analysis.
 
 ## Prepare and check
 
@@ -22,7 +22,7 @@ python3 <skill>/scripts/lintcdc/__main__.py bootstrap --workdir {workdir}
 
 Bootstrap installs missing setup without overwriting authored files and refreshes the file list
 and generated SGDC. `constraint-annotations.json`
-supplies synchronizer, reset, case-analysis and quasi-static declarations. Check inherited
+supplies synchronizer, reset, case-analysis and quasi-static declarations. Check the project top and inherited
 `scripts/local.sgdc` and `scripts/waiver.tcl` against the current design. Correct invalid input
 declarations at their source.
 

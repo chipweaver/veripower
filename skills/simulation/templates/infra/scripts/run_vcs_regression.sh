@@ -54,22 +54,23 @@ require_simulation_inputs() {
 	}
 
 	[[ -f "$TESTLIST_JSON" ]] || {
-		echo "run_vcs_regression: missing $TESTLIST_JSON; run sim bootstrap --plan <simulation-plan workdir> first to generate the scaffold (which writes this file)" >&2
+		echo "run_vcs_regression: missing $TESTLIST_JSON; run sim bootstrap --plan <plan directory> first to generate the scaffold (which writes this file)" >&2
 		exit 1
 	}
 }
 
 compile_simv() {
-	rm -rf "$SIMV" "$SIMV.daidir" "$COV_DB.vdb" cov_test
+	rm -rf simv simv.daidir cov_elab.vdb cov_test
 	require_simulation_inputs
 	mkdir -p "$RUN_LOG_DIR"
+	# Name the elaboration DB explicitly: a simulator wrapper can change argv[0].
 	# VCS_CC/VCS_CPP: optional compiler pin (e.g. gcc-4.8 when host gcc defaults to PIE
 	# and conflicts with VCS prebuilt non-PIC objects). Unset → VCS picks its built-in default.
 	# --allow-shlib-undefined: relax newer binutils strictness about forward refs inside VCS .so libs.
 	vcs -full64 -f filelist.f \
 		-sverilog \
 		-debug_access+all \
-		-kdb -lca "${VCS_COV_ARGS[@]}" -cm_dir "$COV_DB" -o "$SIMV" \
+		-kdb -lca "${VCS_COV_ARGS[@]}" -cm_dir cov_elab -o simv \
 		-timescale=1ns/1ps \
 		${VCS_CC:+-cc "$VCS_CC"} ${VCS_CPP:+-cpp "$VCS_CPP"} \
 		-LDFLAGS "-Wl,--no-as-needed -Wl,--allow-shlib-undefined" \
@@ -84,8 +85,8 @@ select_tests() {
 
 run_selected_tests() {
 	require_simulation_inputs
-	[[ -x "$SIMV" ]] || {
-		echo "run_vcs_regression: missing executable $SIMV; compile with make simv" >&2
+	[[ -x ./simv ]] || {
+		echo "run_vcs_regression: missing executable simv; compile with make simv" >&2
 		exit 1
 	}
 	local selected
@@ -136,7 +137,7 @@ run_test() {
 	# The seed passed to the simulator is the one recorded in the regression log.
 	simv_rc=0
 	IPD_FSDB_FILE="$fsdb_path" \
-		"./$SIMV" +UVM_TESTNAME="$uvm_testname" +IPD_TEST_ID="$test_id" \
+		./simv +UVM_TESTNAME="$uvm_testname" +IPD_TEST_ID="$test_id" \
 		+IPD_STATUS_PATH="$status_path" +ntb_random_seed="$test_seed" \
 		"${VCS_COV_ARGS[@]}" -cm_dir "$cov_dir" -cm_name "$cov_name" \
 		-ucli -do "$(dirname "${BASH_SOURCE[0]}")/dump.tcl" \
@@ -158,7 +159,7 @@ coverage() {
 		return 1
 	}
 	# These databases share the current compilation; compile retires the whole set.
-	urg -dir "$COV_DB.vdb" -dir cov_test/*.vdb -report cov_merge -format text
+	urg -dir cov_elab.vdb -dir cov_test/*.vdb -report cov_merge -format text
 	"$PYTHON" scripts/parse_coverage.py --cov-dir cov_merge --out structural-coverage.json
 }
 

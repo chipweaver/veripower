@@ -8,7 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import facts  # noqa: E402
 import rules  # noqa: E402
-import store  # noqa: E402
 import workflow  # noqa: E402
 
 
@@ -190,40 +189,19 @@ def dependencies_ready(rule_name: str, pending: set[str], inflight: list[dict]) 
     return not any(rule_name in rules.input_closure(task_name) for task_name in running)
 
 
-def held_by_advisory(
-    workspace: str,
-    events: list[dict],
-    rule: str,
-    coming: set[str],
-    inflight: list[dict],
-) -> bool:
-    """Hold a rule for an invalid advisory predecessor that is scheduled or running."""
-    coming = coming | {execution["rule"] for execution in inflight}
-    for predecessor in rules.ADVISORY_ORDER.get(rule, ()):
-        if predecessor in coming and not facts.proof_valid(
-            workspace, events, rules.RULES[predecessor].proof
-        ):
-            return True
-    return False
-
-
-def ready_to_reap(workspace, events, inflight, wake):
+def ready_to_reap(workspace, inflight, wake):
     """Select a run with a result, or the exited executor identified by --wake."""
     if wake and ":" in wake:
         task_name, unused, run_number = wake.partition(":")
-        if (
-            run_number.isdigit()
-            and {"rule": task_name, "run": int(run_number)} in inflight
+        if run_number.isdigit() and any(
+            run["rule"] == task_name and run["run"] == int(run_number)
+            for run in inflight
         ):
             return {"action": "REAP", "rule": task_name, "run": int(run_number)}
     ready = [
         execution
         for execution in inflight
-        if (
-            Path(workspace)
-            / (facts.run_workdir(events, execution["rule"], execution["run"]) or "")
-            / "result.json"
-        ).is_file()
+        if (Path(workspace) / execution["workdir"] / "result.json").is_file()
     ]
     if not ready:
         return None
@@ -237,33 +215,25 @@ def ready_to_reap(workspace, events, inflight, wake):
     return {"action": "REAP", "rule": ready[0]["rule"], "run": ready[0]["run"]}
 
 
-def ready_tasks(workspace, events, inflight, repair, required):
+def ready_tasks(workspace, events, inflight, repair, work, valid):
     """Build and order runnable work from required conclusions and repair duties."""
-    work = {
-        task_name
-        for task_name in required
-        if not facts.proof_valid(workspace, events, task_name)
-    }
     owed_rules = {
         failure["rule"]
         for owner, failures in repair.items()
         for failure in failures
         if failure["rule"] != owner
     }
-    pool = (
-        (work | set(repair))
-        - owed_rules
-        - {execution["rule"] for execution in inflight}
-    )
-    # `coming`, for the advisory gate: a rule held out of the pool is not going to speak
-    # this round, and an advisory hold that waits for it waits forever.
+    running = {execution["rule"] for execution in inflight}
+    pool = (work | set(repair)) - owed_rules - running
+    # Only an invalid predecessor that is scheduled or running can hold a task.
+    coming = (pool | running) - valid
     startable = [
         task_name
         for task_name in pool
-        if facts.rule_available(workspace, events, task_name)
-        and not held_by_advisory(workspace, events, task_name, pool, inflight)
+        if coming.isdisjoint(rules.ADVISORY_ORDER.get(task_name, ()))
+        and facts.rule_available(workspace, events, task_name, valid=valid)
     ]
-    pending = {execution["rule"] for execution in inflight} | set(startable)
+    pending = running | set(startable)
     available_tasks = [
         task_name
         for task_name in startable
@@ -306,39 +276,41 @@ def dispatch_action(rule, repair):
     return action
 
 
-def settle(workspace, events, inflight, required, closing):
+def settle(workspace, events, inflight, work, valid, closing):
     """Return YIELD, DONE or the remaining blocker when no rule can start."""
     if inflight:
-        return {"action": "YIELD", "in_flight": facts.in_flight(events)}
-    if all(facts.proof_valid(workspace, events, p) for p in required):
-        if closing:
-            # Closing also checks signoff readiness.
-            reason = facts.signoff_gate(workspace, events)
-            if reason is not None:
+        return {
+            "action": "YIELD",
+            "in_flight": [{"rule": e["rule"], "run": e["run"]} for e in inflight],
+        }
+    if work:
+        return {
+            "action": "ESCALATE",
+            "reason": f"intent tree incomplete: {rules.INTENT_DOC} is not there, "
+            "and no task produces it",
+        }
+    if closing:
+        # No outstanding work: the only remaining gate is undeclared material.
+        for proof in rules.proof_tasks():
+            if proof in valid and (
+                reason := facts.unrecorded_issue(workspace, events, proof)
+            ):
                 return {"action": "ESCALATE", "reason": reason}
-            # "go stamp" is where the authorized decision is made; hand them the proposition, not just
-            # the permission (facts.signoff_basis).
-            return {"action": "DONE", "basis": facts.signoff_basis(events)}
-        return {"action": "DONE"}
-    # The producer graph terminates at the intent document.
-    return {
-        "action": "ESCALATE",
-        "reason": f"intent tree incomplete: {rules.INTENT_DOC} is not there, "
-        "and no task produces it",
-    }
+        return {"action": "DONE", "basis": facts.signoff_basis(events)}
+    return {"action": "DONE"}
 
 
 def decide(
     workspace: str,
+    events: list[dict],
     *,
     wake: str | None = None,
     closing: bool = False,
 ) -> dict:
     """Four steps, first one that can act wins."""
-    events = store.read_events(workspace)
     inflight = facts.in_flight(events)
 
-    reap = ready_to_reap(workspace, events, inflight, wake)
+    reap = ready_to_reap(workspace, inflight, wake)
     if reap:
         return reap
 
@@ -359,14 +331,10 @@ def decide(
     for failure in pending_repairs:
         repair.setdefault(failure["owner"], []).append(failure)
     required = facts.required_tasks(workspace, events)
-    candidates = ready_tasks(
-        workspace,
-        events,
-        inflight,
-        repair,
-        required,
-    )
+    valid = {name for name in required if facts.proof_valid(workspace, events, name)}
+    work = required - valid
+    candidates = ready_tasks(workspace, events, inflight, repair, work, valid)
     if candidates:
         return dispatch_action(candidates[0], repair)
 
-    return settle(workspace, events, inflight, required, closing)
+    return settle(workspace, events, inflight, work, valid, closing)

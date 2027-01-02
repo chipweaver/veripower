@@ -47,7 +47,8 @@ def cmd_apply(config):
 
 
 def cmd_decide(workspace, *, wake=None, closing=False):
-    action = schedule.decide(workspace, wake=wake, closing=closing)
+    events = store.read_events(workspace)
+    action = schedule.decide(workspace, events, wake=wake, closing=closing)
     if action["action"] == "DISPATCH":
         arguments = ["dispatch", "--workspace", workspace, "--rule", action["rule"]]
         for failed_rule, failed_run in action.get("caused_by", []):
@@ -65,7 +66,7 @@ def resolve_inputs(workspace: str, rule_name: str) -> dict:
     Sole source of proof.inputs for proof-producing rules."""
     rule = rules.RULES[rule_name]
     root = Path(workspace)
-    table: dict[str, str] = {}
+    table = {}
     for globs in rule.inputs.values():
         for selector in globs:
             for input_path in sorted(root.glob(selector)):
@@ -92,9 +93,7 @@ def diagnosis_sources(events, diagnosis) -> list[str]:
             (
                 event["run"]
                 for event in reversed(events[:here])
-                if event["type"] == "dispatch"
-                and event["rule"] == analyst
-                and event.get("params", {}).get("sim_run") == subject["outcome_run"]
+                if event["type"] == "outcome" and event["rule"] == analyst
             ),
             None,
         )
@@ -189,9 +188,15 @@ def cmd_dispatch(
     workdir = str(Path(*rules.RULES[rule].workdir_root, "runs", str(run)))
     (root / workdir).mkdir(parents=True, exist_ok=True)
     abs_workdir = root / workdir
-    store.carry_self(root, rule, abs_workdir)  # self-carry (no-op unless Rule.carry)
+    store.carry_self(root, rule, abs_workdir)
     store.write_dispatch(
-        root, rule, abs_workdir, extra_params, scope, caused_by_paths, reasons
+        root,
+        rule,
+        abs_workdir,
+        extra_params,
+        scope,
+        caused_by_paths,
+        reasons,
     )
     ev = {
         "type": "dispatch",
@@ -223,44 +228,43 @@ def cmd_dispatch(
 def cmd_reap(workspace, rule, run):
     events = store.read_events(workspace)
     # Repeated reaps support interrupted publication.
-    workdir = facts.run_workdir(events, rule, run)
-    if workdir is None:
+    dispatch = facts.dispatch_for(events, rule, run)
+    if dispatch is None:
         return {"ok": False, "error": f"no dispatch event for {rule} run {run}"}
+    task = rules.RULES[rule]
+    # A diagnosis can refer to an older failure. A design delivery cannot
+    # replace a later run; retries of the current run remain legal.
+    superseded = any(
+        e["type"] == "dispatch" and e["rule"] == rule and e["run"] > run for e in events
+    )
+    if superseded and task.proof:
+        return {"ok": False, "error": f"{rule} run {run} has been superseded"}
     root = Path(workspace)
-    result_path = root / workdir / "result.json"
-    # UNIFORM 4-tuple across proof rules AND triage — never a shape-shifting return.
-    verdict, reason, proofs, diagnoses = derive_verdict(rule, run, result_path, events)
-    if verdict != "blocked":  # promote produced artifacts (pass and fail both promote)
-        try:
-            store.promote(Path(workspace), rule, run)
-        except (OSError, ValueError) as event:
-            return {"ok": False, "error": f"promote failed: {event}"}
-    outputs = fingerprint_outputs(workspace, rule) if verdict != "blocked" else {}
-    if diagnoses:
-        previous = next(
-            (
-                i
-                for i, event in enumerate(events)
-                if event["type"] == "outcome"
-                and event["rule"] == rule
-                and event["run"] == run
-                and event["outputs"] == outputs
-            ),
-            None,
+    workdir = Path(dispatch["workdir"])
+    result, reason = read_result(root / workdir / "result.json", dispatch)
+    proofs, diagnoses, outputs = [], [], {}
+    if result is None:
+        verdict = "blocked"
+    else:
+        delivery = Path(*task.workdir_root)
+        artifacts = result["artifacts"]
+        if not superseded:
+            try:
+                store.promote(root / delivery, root / workdir, artifacts)
+            except (OSError, ValueError) as exc:
+                return {"ok": False, "error": f"promote failed: {exc}"}
+        # Proofs identify public products. A diagnosis names its own run.
+        outputs = fingerprint_outputs(
+            root, delivery if task.proof else workdir, artifacts
         )
-        if previous is not None:
-            # Recollecting the same evidence completes interrupted recording without
-            # repeating decisions that have already landed (or been resolved).
-            recorded = [
-                {k: v for k, v in event.items() if k not in ("id", "ts")}
-                for event in events[previous + 1 :]
-                if event["type"] == "diagnosis"
-            ]
-            diagnoses = [
-                d
-                for d in diagnoses
-                if {k: v for k, v in d.items() if k != "id"} not in recorded
-            ]
+        verdict = result["status"]
+        if task.proof:
+            proofs.append(
+                {"name": task.proof, "verdict": verdict, "inputs": dispatch["inputs"]}
+            )
+        elif rule == "simulation-triage":
+            diagnoses = derive_triage(result, dispatch, outputs, events)
+            verdict = "pass"
     outcome_event = {
         "type": "outcome",
         "rule": rule,
@@ -272,16 +276,16 @@ def cmd_reap(workspace, rule, run):
     }
     if reason:
         outcome_event["reason"] = reason
-    if verdict != "blocked":
-        # Record requirement verdicts for signoff review.
-        judged = json.loads(result_path.read_text())["task_specific"].get(
-            "requirements"
-        )
-        if judged:
-            outcome_event["requirements"] = judged
+    if result is not None and result["task_specific"].get("requirements"):
+        outcome_event["requirements"] = result["task_specific"]["requirements"]
     store.append_event(workspace, outcome_event, utc_timestamp())
     for diagnosis in diagnoses:  # triage complete -> land the attributions
         store.append_event(workspace, diagnosis, utc_timestamp())
+    # The last executor to finish need not own the builds awaiting retirement.
+    events.append(outcome_event)
+    pending, collected = facts.run_activity(events)
+    if not pending:
+        store.retire_builds(root, events, collected)
     return {
         "ok": True,
         "rule": rule,
@@ -291,18 +295,9 @@ def cmd_reap(workspace, rule, run):
     }
 
 
-def fingerprint_outputs(workspace, rule):
-    """Fingerprint the published result.json and every artifact it declares."""
-    root = Path(workspace)
-    cdir = Path(*rules.RULES[rule].workdir_root)
-    table = {}
-    relative_result_path = cdir / "result.json"
-    table[str(relative_result_path)] = facts.fingerprint(root / relative_result_path)
-    arts = json.loads((root / relative_result_path).read_text())["artifacts"]
-    for a in arts:
-        rel = cdir / a["path"]
-        table[str(rel)] = facts.fingerprint(root / rel)
-    return table
+def fingerprint_outputs(root, base, artifacts):
+    paths = [base / "result.json", *(base / a["path"] for a in artifacts)]
+    return {str(path): facts.fingerprint(root / path) for path in paths}
 
 
 def tool_versions():
@@ -354,48 +349,38 @@ def stale_result_reason(produced_at: str, dispatch_ts: str) -> str | None:
     return None
 
 
-def derive_verdict(rule_name, run, result_path: Path, events):
-    """Derive the verdict, failure reason, proofs and diagnoses from a task result."""
-    rule = rules.RULES[rule_name]
+def read_result(result_path: Path, dispatch):
+    """One validated result drives publication, recorded versions and judgment."""
     if not result_path.is_file():
-        return "blocked", "missing", [], []
+        return None, "missing"
     try:
         env = json.loads(result_path.read_text())
     except (ValueError, OSError):
-        return "blocked", "unparseable", [], []
-    error = store.validate_result(rule_name, env)
-    if error is not None:
-        return "blocked", error, [], []
-    status = env["status"]
-    # Compare against this run's own dispatch timestamp.
-    dispatch = next(
-        e
-        for e in reversed(events)
-        if e["type"] == "dispatch" and e["rule"] == rule_name and e["run"] == run
+        return None, "unparseable"
+    error = store.validate_result(dispatch["rule"], env) or stale_result_reason(
+        env["produced_at"], dispatch["ts"]
     )
-    stale = stale_result_reason(env.get("produced_at"), dispatch["ts"])
-    if stale:
-        return "blocked", stale, [], []
-    if rule_name == "simulation-triage":
-        return derive_triage(env, dispatch)  # same 4-tuple
-    if rule.proof is None:
-        return status, None, [], []
-    # The outcome's artifact fingerprints also identify its evidence.
-    proof = {
-        "name": rule.proof,
-        "verdict": status,
-        "inputs": dispatch.get("inputs", {}),
-    }
-    return status, None, [proof], []
+    return (None, error) if error else (env, None)
 
 
-def derive_triage(env, dispatch):
-    """Group triage findings by root cause and derive one diagnosis per group.
-
-    The originating dispatch identifies the failed simulation run. A root cause
-    in the failed task or its input producers can be a repair owner. An analysis
-    without an attribution records its reason for the existing decision path."""
+def derive_triage(env, dispatch, outputs, events):
+    """One diagnosis per cause, skipping those already recorded for this evidence."""
     import uuid
+
+    recorded = []
+    for i, event in enumerate(events):
+        if (
+            event["type"] == "outcome"
+            and event["rule"] == dispatch["rule"]
+            and event["run"] == dispatch["run"]
+            and event["outputs"] == outputs
+        ):
+            recorded = [
+                {k: v for k, v in row.items() if k not in ("id", "ts")}
+                for row in events[i + 1 :]
+                if row["type"] == "diagnosis"
+            ]
+            break
 
     task_specific = env["task_specific"]
     findings = task_specific["findings"]
@@ -406,7 +391,6 @@ def derive_triage(env, dispatch):
     for cause in causes:
         diagnosis = {
             "type": "diagnosis",
-            "id": f"diag-{uuid.uuid4().hex[:12]}",
             "subject": {"proof": "simulation", "outcome_run": sim_hit},
             "source": "triage",
         }
@@ -416,9 +400,10 @@ def derive_triage(env, dispatch):
             diagnosis["attribution"] = cause
             if cause in rules.repair_owners("simulation"):
                 diagnosis["fix_owner"] = cause
-        out.append(diagnosis)
-    # Completed triage records diagnoses rather than an independent failed proof.
-    return "pass", None, [], out
+        if diagnosis not in recorded:
+            diagnosis["id"] = f"diag-{uuid.uuid4().hex[:12]}"
+            out.append(diagnosis)
+    return out
 
 
 def cmd_diagnose(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import os
@@ -15,33 +16,32 @@ import workflow  # noqa: E402
 UNKNOWN = "unknown"
 
 
-def fingerprint(path: Path) -> str:
-    """Content version. File -> sha256:<hex>; dir -> merkle:<hex> (sorted walk,
-    symlink hashed by its target string, not followed). Missing/unreadable -> UNKNOWN."""
+def fingerprint(path: Path, parents=frozenset()) -> str:
+    """Version the content a reader reaches, including linked support files."""
     try:
         if path.is_symlink():
-            digest = hashlib.sha256()
-            digest.update(b"symlink\0")
-            digest.update(os.readlink(path).encode())
-            return "sha256:" + digest.hexdigest()
+            version = fingerprint(path.resolve(strict=True), parents)
+            if version == UNKNOWN:
+                return UNKNOWN
+            # Identical drivers in different directories can read different tables.
+            return (
+                "link:"
+                + hashlib.sha256(
+                    os.fsencode(os.readlink(path)) + b"\0" + version.encode()
+                ).hexdigest()
+            )
         if path.is_dir():
+            if path in parents:
+                return UNKNOWN
             digest = hashlib.sha256()
-            entries = []
-            for child in sorted(
-                path.rglob("*"), key=lambda item: str(item.relative_to(path))
-            ):
-                relative_path = str(child.relative_to(path))
-                if child.is_symlink():
-                    entries.append((relative_path, "L", os.readlink(child)))
-                elif child.is_file():
-                    file_digest = hashlib.sha256()
-                    with child.open("rb") as stream:
-                        for chunk in iter(lambda: stream.read(65536), b""):
-                            file_digest.update(chunk)
-                    entries.append((relative_path, "F", file_digest.hexdigest()))
-                # directories contribute only via their children's relpaths
-            for relative_path, kind, payload in entries:
-                digest.update(f"{relative_path}\0{kind}\0{payload}\0".encode())
+            branch = parents | {path}
+            for child in sorted(path.iterdir()):
+                version = fingerprint(child, branch)
+                if version == UNKNOWN:
+                    return UNKNOWN
+                digest.update(
+                    os.fsencode(child.name) + b"\0" + version.encode() + b"\0"
+                )
             return "merkle:" + digest.hexdigest()
         if path.is_file():
             digest = hashlib.sha256()
@@ -49,7 +49,10 @@ def fingerprint(path: Path) -> str:
                 for chunk in iter(lambda: stream.read(65536), b""):
                     digest.update(chunk)
             return "sha256:" + digest.hexdigest()
-    except OSError:
+    except (
+        OSError,
+        RuntimeError,
+    ):  # resolve() reports a symlink loop as RuntimeError before 3.13
         return UNKNOWN
     return UNKNOWN
 
@@ -59,21 +62,29 @@ def versions_match(recorded: str, current: str) -> bool:
     return recorded == current and recorded != UNKNOWN
 
 
+def run_activity(events):
+    """Open dispatches and tasks collected since the previous idle point."""
+    pending = {}
+    collected = set()
+    for event in events:
+        if (
+            event["type"] not in ("dispatch", "outcome")
+            or event["rule"] not in rules.RULES
+        ):
+            continue
+        if not pending:
+            collected.clear()
+        key = event["rule"], event["run"]
+        if event["type"] == "dispatch":
+            pending[key] = event
+        else:
+            pending.pop(key, None)
+            collected.add(event["rule"])
+    return list(pending.values()), collected
+
+
 def in_flight(events: list[dict]) -> list[dict]:
-    """Return dispatched runs without an outcome, restricted to registered rules."""
-    dispatched = [
-        (event["rule"], event["run"])
-        for event in events
-        if event["type"] == "dispatch" and event["rule"] in rules.RULES
-    ]
-    reaped = {
-        (event["rule"], event["run"]) for event in events if event["type"] == "outcome"
-    }
-    return [
-        {"rule": task_name, "run": run_number}
-        for (task_name, run_number) in dispatched
-        if (task_name, run_number) not in reaped
-    ]
+    return run_activity(events)[0]
 
 
 def latest_outcome(events: list[dict], rule: str) -> dict | None:
@@ -83,15 +94,15 @@ def latest_outcome(events: list[dict], rule: str) -> dict | None:
     return None
 
 
-def run_workdir(events, rule, run):
-    """Return the workdir recorded for a rule's run, or None if it was not dispatched."""
-    for event in events:
+def dispatch_for(events, rule, run):
+    """Look up the dispatch for this exact run, including on repeated collection."""
+    for event in reversed(events):
         if (
             event["type"] == "dispatch"
             and event["rule"] == rule
             and event["run"] == run
         ):
-            return event["workdir"]
+            return event
     return None
 
 
@@ -126,6 +137,22 @@ def proof_outcome(events: list[dict], proof_name: str) -> tuple[int, dict] | Non
     return None
 
 
+def deliveries(events, rule):
+    return (
+        e
+        for e in reversed(events)
+        if e["type"] == "outcome" and e["rule"] == rule and e["outputs"]
+    )
+
+
+def changed_inputs(root, proof, *, include_intent=True):
+    for path, recorded in proof["inputs"].items():
+        if not include_intent and path in rules.PIPELINE_INPUTS:
+            continue
+        if not versions_match(recorded, fingerprint(root / path)):
+            yield path
+
+
 def proof_valid(workspace: str, events: list[dict], proof_name: str) -> bool:
     """A passing conclusion remains valid while its recorded inputs and outputs match."""
     hit = proof_outcome(events, proof_name)
@@ -136,77 +163,72 @@ def proof_valid(workspace: str, events: list[dict], proof_name: str) -> bool:
     if proof["verdict"] != "pass":
         return False
     root = Path(workspace)
-    return all(
+    return not any(changed_inputs(root, proof)) and all(
         versions_match(recorded, fingerprint(root / path))
-        for table in (proof["inputs"], outcome["outputs"])
-        for path, recorded in table.items()
+        for path, recorded in outcome["outputs"].items()
     )
 
 
-def stale_inputs(workspace: str, events: list[dict], rule: str) -> list[str]:
+def stale_inputs(
+    workspace: str, events: list[dict], rule: str, outcome=None
+) -> list[str]:
     """Return recorded producer inputs whose content has changed since the latest outcome.
 
     The external intent tree is excluded from edit scope, while still participating
     in proof validity. A first delivery has no recorded scope."""
-    hit = proof_outcome(events, rule)
-    if hit is None:
-        return []
-    unused, outcome = hit
-    proof = next(proof for proof in outcome["proofs"] if proof["name"] == rule)
-    root = Path(workspace)
-    changed: list[str] = []
-    for path, recorded in proof.get("inputs", {}).items():
-        if path in rules.PIPELINE_INPUTS:
-            continue
-        if not versions_match(recorded, fingerprint(root / path)):
-            changed.append(path)
-    return changed
-
-
-def input_available(workspace: str, events: list[dict], glob: str) -> bool:
-    import fnmatch
-
-    if glob in rules.PIPELINE_INPUTS:
-        # External inputs require the intent entry document.
-        return (Path(workspace) / rules.INTENT_DOC).exists()
-    producer = rules.producer_of(glob)
-    if producer is None:
-        return False
-    outcome = latest_outcome(events, producer)
     if outcome is None:
-        # A producer must have recorded its outputs.
-        return False
-    root = Path(workspace)
-    matched = False
-    for path, recorded in outcome.get("outputs", {}).items():
-        if fnmatch.fnmatch(path, glob):
-            matched = True
-            if not versions_match(recorded, fingerprint(root / path)):
-                return False
-    if not matched and not any(root.glob(glob)):
-        # Require a recorded match or an existing selected path.
-        return False
-    producer_rule = rules.RULES[producer]
-    if producer_rule.proof:
-        return proof_valid(workspace, events, producer_rule.proof)
-    return True
+        hit = proof_outcome(events, rule)
+        if hit is None:
+            return []
+        unused, outcome = hit
+    proof = next(proof for proof in outcome["proofs"] if proof["name"] == rule)
+    return list(changed_inputs(Path(workspace), proof, include_intent=False))
 
 
-def rule_available(workspace: str, events: list[dict], rule_name: str) -> bool:
+def rule_available(
+    workspace: str, events: list[dict], rule_name: str, *, valid=None
+) -> bool:
+    """Check every selector. Only a scheduling decision already knows its valid proofs."""
     rule = rules.RULES[rule_name]
     if rule.proof is None:
-        # No proof ⇒ no freshness contract ⇒ inputs are injected as locations, never gated.
-        # A diagnostic (triage) must be dispatchable exactly when upstream proofs are invalid.
+        # Diagnostics must be dispatchable even when upstream proofs are invalid.
         return True
+    root = Path(workspace)
+    if rule.requires and any(run["rule"] in rule.requires for run in in_flight(events)):
+        return False
+    inputs = {}
     for globs in rule.inputs.values():
         for selector in globs:
-            if not input_available(workspace, events, selector):
+            if selector in rules.PIPELINE_INPUTS:
+                if not (root / rules.INTENT_DOC).exists():
+                    return False
+                continue
+            producer = rules.producer_of(selector)
+            if producer is None:
                 return False
-    running = {execution["rule"] for execution in in_flight(events)}
-    return all(
-        prerequisite not in running and proof_valid(workspace, events, prerequisite)
-        for prerequisite in rule.requires
-    )
+            inputs.setdefault(producer, set()).add(selector)
+
+    proofs = set(rule.requires)
+    for producer, selectors in inputs.items():
+        outcome = latest_outcome(events, producer)
+        if outcome is None:
+            return False
+        outputs = outcome.get("outputs", {})
+        proof = rules.RULES[producer].proof
+        if proof:
+            # proof_valid checks all recorded outputs, including selector matches.
+            proofs.add(proof)
+        for selector in selectors:
+            matches = fnmatch.filter(outputs, selector)
+            if not matches and not any(root.glob(selector)):
+                return False
+            if not proof and any(
+                not versions_match(outputs[p], fingerprint(root / p)) for p in matches
+            ):
+                return False
+    if valid is not None:
+        return proofs <= valid
+    return all(proof_valid(workspace, events, name) for name in proofs)
 
 
 def required_tasks(workspace: str, events: list[dict]) -> set[str]:
@@ -226,7 +248,8 @@ def required_tasks(workspace: str, events: list[dict]) -> set[str]:
     }
     required = workflow.recorded_scope(events)
     for name in rules.proof_tasks():
-        if name not in published:
+        # Only work outside the recorded scope can expand it.
+        if name in required or name not in published:
             continue
         index = published[name]
         outcome = events[index]
@@ -236,7 +259,7 @@ def required_tasks(workspace: str, events: list[dict]) -> set[str]:
         if any(
             published.get(rules.producer_of(path), -1)
             > dispatched[(name, outcome["run"])]
-            for path in stale_inputs(workspace, events[: index + 1], name)
+            for path in stale_inputs(workspace, events, name, outcome)
         ):
             required.add(name)
     return workflow.closure(required)
@@ -298,25 +321,30 @@ def unrecorded_artifacts(workspace: str, rule_name: str, outcome: dict) -> list[
     task = root / Path(*rules.RULES[rule_name].workdir_root)
     if not task.is_dir():
         return []
-    covered: set[Path] = set()
-    for relative_path in outcome.get("outputs", {}):
-        artifact_path = root / relative_path
-        if artifact_path.is_dir():
-            covered |= {
-                file_path
-                for file_path in artifact_path.rglob("*")
-                if file_path.is_file()
-            }
-        else:
-            covered.add(artifact_path)
-    return sorted(
-        str(file_path.relative_to(root))
-        for file_path in task.rglob("*")
-        if file_path.is_file()
-        and file_path.relative_to(task).parts[0]
-        != "runs"  # the run history, not a delivered product
-        and file_path not in covered
-    )
+    # A recorded directory already covers its entire tree. Skip it and the
+    # task's history before descending, not after enumerating their files.
+    skip = {root / path for path in outcome.get("outputs", {})}
+    skip.add(task / "runs")
+    pending = [task]
+    added = []
+    while pending:
+        for path in pending.pop().iterdir():
+            if path in skip:
+                continue
+            if path.is_file():
+                added.append(str(path.relative_to(root)))
+            elif not path.is_symlink() and path.is_dir():
+                pending.append(path)
+    return sorted(added)
+
+
+def unrecorded_issue(workspace, events, proof):
+    """Check for files outside an otherwise valid delivery."""
+    _, outcome = proof_outcome(events, proof)
+    added = unrecorded_artifacts(workspace, proof, outcome)
+    if added:
+        return f"signoff blocked: {proof} has unrecorded file(s) {added}"
+    return None
 
 
 def signoff_gate(workspace: str, events: list[dict]) -> str | None:
@@ -333,11 +361,8 @@ def signoff_gate(workspace: str, events: list[dict]) -> str | None:
             continue
         if not proof_valid(workspace, events, proof):
             return f"signoff blocked: {proof} not valid"
-        unused, outcome = proof_outcome(events, proof)
-        added = unrecorded_artifacts(workspace, proof, outcome)
-        if added:
-            # Signoff also checks for unrecorded products.
-            return f"signoff blocked: {proof} has unrecorded file(s) {added}"
+        if reason := unrecorded_issue(workspace, events, proof):
+            return reason
     return None
 
 

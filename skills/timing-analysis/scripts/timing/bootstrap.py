@@ -9,13 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 
-# This file: skills/timing-analysis/scripts/timing/bootstrap.py
-#   parents[2] = skills/timing-analysis   (-> templates/, ships with the skill)
-# The kernel hands this verb an ABSOLUTE workdir, so nothing here depends on where it
-# was launched from. A relative --workdir is still resolved against the CWD, for a
-# human running the verb by hand from inside the module.
-SCRIPT_PATH = Path(__file__).resolve()
-TEMPLATE_DIR = SCRIPT_PATH.parents[2] / "templates"
+TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates"
 
 
 def report_error(msg: str) -> None:
@@ -23,13 +17,12 @@ def report_error(msg: str) -> None:
 
 
 def infer_top(syn_dir: Path) -> str | None:
-    """Top inferred from the single Design/synthesis/out/<TOP>_syn.v (suffix
-    '_syn.v' stripped). Returns the top when EXACTLY one matches; None on 0 or >1
-    (a glob + count check — the caller then fails closed)."""
-    cands = sorted((syn_dir / "out").glob("*_syn.v"))
-    if len(cands) != 1:
-        return None
-    return cands[0].name[: -len("_syn.v")]
+    candidates = list((syn_dir / "out").glob("*_syn.v"))
+    return candidates[0].name.removesuffix("_syn.v") if len(candidates) == 1 else None
+
+
+def literal(value):
+    return json.dumps(value, ensure_ascii=False).replace("$", "\\$").replace("[", "\\[")
 
 
 def run(workdir, top: str | None = None) -> int:
@@ -38,19 +31,11 @@ def run(workdir, top: str | None = None) -> int:
         report_error(f"missing {TEMPLATE_DIR}")
         return 1
 
-    # The design tree is the CWD (kernel.py + task-subagent contract). Resolve a
-    # relative workdir against it. type=Path already dropped any trailing slash.
-    tree_root = Path.cwd()
-    workdir = Path(workdir)
-    if not workdir.is_absolute():
-        workdir = tree_root / workdir
-
-    # The synthesis task root is injected into dispatch.json (dispatch-time), not
-    # self-navigated via <module>/Design/synthesis.
+    workdir = Path(workdir).resolve()
     inputs = json.loads((workdir / "dispatch.json").read_text(encoding="utf-8"))[
         "inputs"
     ]
-    syn_dir = Path(inputs["netlist"])  # synthesis task root
+    syn_dir = workdir / inputs["netlist"]
 
     # Resolve TOP from the single out/<TOP>_syn.v when not given.
     if top is None:
@@ -65,32 +50,23 @@ def run(workdir, top: str | None = None) -> int:
             report_error(f"missing external reference: {f}")
             return 1
 
-    workdir.mkdir(parents=True, exist_ok=True)
     for source in TEMPLATE_DIR.rglob("*"):
         target = workdir / source.relative_to(TEMPLATE_DIR)
         if source.is_file() and not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
 
+    (workdir / "implementation.tcl").write_text(
+        f"set TOP {literal(top)}\nset NETLIST_DIR {literal(str(syn_dir))}\n"
+    )
     config = workdir / "config.tcl"
     if not config.exists():
-        settings = {
-            "TOP": top,
-            "NETLIST_DIR": str(syn_dir),
-            "LIB_DB": os.environ.get("LIB_DB"),
-        }
-        lines = [
-            "# Tool configuration; supply the task's libraries and calculation settings."
-        ]
-        for key, value in settings.items():
-            if value:
-                literal = (
-                    json.dumps(value, ensure_ascii=False)
-                    .replace("$", "\\$")
-                    .replace("[", "\\[")
-                )
-                lines.append(f"set {key} {literal}")
-        config.write_text("\n".join(lines) + "\n")
+        library = os.environ.get("LIB_DB")
+        config.write_text(
+            f"set LIB_DB {literal(library)}\n"
+            if library
+            else "# Cell library and local settings\n"
+        )
 
     print(f"[timing bootstrap] deployed {workdir} (TOP={top})")
     return 0

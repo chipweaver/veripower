@@ -1,12 +1,11 @@
 # PrimeTime STA — independent timing verification of the post-synthesis netlist.
 # Invoked from the workdir: cd <workdir> && pt_shell -f run_sta.tcl
-# Input locations come from config.tcl; outputs stay in the calculation directory.
+# Keep the dispatched implementation separate from authored library settings.
+source [file join [pwd] implementation.tcl]
 source [file join [pwd] config.tcl]
-foreach name {TOP LIB_DB NETLIST_DIR} {
-    if {![info exists $name] || [set $name] eq ""} {
-        puts stderr "ERROR: $name is not set in config.tcl"
-        exit 1
-    }
+if {![info exists LIB_DB] || $LIB_DB eq ""} {
+    puts stderr "ERROR: LIB_DB is not set in config.tcl"
+    exit 1
 }
 puts "Library: $LIB_DB"
 set WORKDIR [pwd]

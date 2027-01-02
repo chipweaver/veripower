@@ -1,16 +1,4 @@
-"""simtriage.result — schema-gate the analysis judgment, then atomically write result.json.
-
-The judgment is entirely agent-authored: unlike the other tasks' finalize scripts there is no
-deterministic sidecar to re-derive it from, so `finalize` takes it directly (--json-file /
---json-stdin), validates it against the task_specific subschema of references/result.schema.json,
-and only then wraps it into the envelope and writes it. Validating before the write is the point:
-a rejected judgment leaves no file, so the author can fix the content and re-run.
-
-`status=pass` records a completed analysis, including an unresolved attribution with its reason.
-Whatever the run built under `{workdir}/experiment/` is enumerated into
-`artifacts[]` so the fix owner reaches it through canonical, the way it reaches every other task's
-products.
-"""
+"""Validate the diagnosis. Repair owners receive this run's result and can inspect its siblings."""
 
 from __future__ import annotations
 
@@ -81,9 +69,7 @@ def finalize(workdir, json_file, json_stdin) -> int:
         "task": TASK,
         "produced_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": "pass",
-        "artifacts": (
-            [{"path": "experiment"}] if (Path(workdir) / "experiment").is_dir() else []
-        ),
+        "artifacts": [],
         "task_specific": payload,
     }
     try:

@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     command_parser.add_argument(
         "--top",
         default=None,
-        help="top module; inferred from the injected synthesis netlist's out/<TOP>_syn.v when omitted",
+        help="check this top and select it in a new env.sh; existing setup is preserved",
     )
 
     for mode in ("compile", "simulate", "calculate"):

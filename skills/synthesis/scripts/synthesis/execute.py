@@ -1,5 +1,6 @@
-"""Calculate synthesis reports in a fresh attempt and publish complete deliverables."""
+"""Replace the implementation only after a successful synthesis."""
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -7,61 +8,81 @@ from pathlib import Path
 from synthesis import result
 
 
+def _discard(path):
+    if not path.is_symlink() and path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def _copy_inputs(source, dest, exclude=(), ancestors=frozenset()):
+    """Keep aliases inside the DC attempt, but never write through to its inputs."""
+    dest.mkdir()
+    inputs = [p for p in source.iterdir() if p.name not in exclude]
+    roots = set(inputs)
+    pending = list(reversed(inputs))
+    local = {}
+    while pending:
+        src = pending.pop()
+        dst = dest / src.relative_to(source)
+        if src.is_symlink():
+            link = os.readlink(src)
+            direct = Path(os.path.abspath(src.parent / link))
+            target = src.resolve(strict=True)
+            # Every selected input is copied as a whole, including directory aliases.
+            if direct in roots or not roots.isdisjoint(direct.parents):
+                dst.symlink_to(
+                    os.path.relpath(direct, src.parent) if os.path.isabs(link) else link
+                )
+                continue
+            if target.is_dir():
+                if target in ancestors or dst.is_relative_to(target):
+                    raise ValueError(
+                        f"cannot copy recursive directory reference: {src}"
+                    )
+                _copy_inputs(target, dst, ancestors=ancestors | {target})
+                continue
+        elif src.is_dir():
+            dst.mkdir()
+            pending.extend(reversed(list(src.iterdir())))
+            continue
+        st = src.stat()
+        first = local.setdefault((st.st_dev, st.st_ino), dst)
+        if first == dst:
+            shutil.copy2(src, dst)
+            dst.chmod(st.st_mode | 0o200)
+        else:
+            os.link(first, dst)
+
+
 def run(workdir) -> int:
     workdir = Path(workdir).resolve()
-    for name in ("result.json", "run.log"):
-        (workdir / name).unlink(missing_ok=True)
-    reports = workdir / "reports"
-    if reports.is_symlink():
-        reports.unlink()
-    elif reports.exists():
-        shutil.rmtree(reports)
-    if not (workdir / "scripts/dc_run.tcl").is_file():
-        raise FileNotFoundError(workdir / "scripts/dc_run.tcl")
-    attempt = workdir / ".pending"
-    if attempt.exists():
-        shutil.rmtree(attempt)
-    attempt.mkdir()
-    for source in workdir.iterdir():
-        if source.name in {
-            ".pending",
-            "dispatch.json",
-            "evidence",
-            "out",
-            "reports",
-            "work",
-            "result.json",
-            "run.log",
-        }:
-            continue
-        target = attempt / source.name
-        if source.is_dir():
-            shutil.copytree(source, target)
-        else:
-            shutil.copy2(source, target)
     log = workdir / "run.log"
-    print(f"[synthesis run] {log}", flush=True)
+    for name in ("result.json", "run.log", "reports"):
+        _discard(workdir / name)
+    driver = "scripts/dc_run.tcl"
+    if not (workdir / driver).is_file():
+        raise FileNotFoundError(workdir / driver)
+    attempt = workdir / ".pending"
+    _discard(attempt)
+    _copy_inputs(workdir, attempt, exclude=("dispatch.json", ".pending", "out", "work"))
+    print(f"[dc_shell] {log}", flush=True)
     with log.open("w") as stream:
-        exit_code = subprocess.run(
-            ["dc_shell", "-f", "scripts/dc_run.tcl"],
+        rc = subprocess.run(
+            ["dc_shell", "-f", driver],
             cwd=attempt,
             stdout=stream,
             stderr=subprocess.STDOUT,
         ).returncode
-    errors = any(
-        line.startswith(("Error:", "ERROR:"))
-        for line in log.read_text(errors="replace").splitlines()
-    )
-    if exit_code or errors:
-        return exit_code if exit_code > 0 else 1
+    if rc:
+        return max(rc, 1)
+    with log.open(errors="replace") as stream:
+        if any(line.startswith(("Error:", "ERROR:")) for line in stream):
+            return 1
     if result.run(attempt / "reports", [])[0] or result.missing_netlist(attempt):
         return 1
-    old_out = workdir / "out"
-    if old_out.is_symlink():
-        old_out.unlink()
-    elif old_out.exists():
-        shutil.rmtree(old_out)
-    for name in ("out", "reports"):
-        (attempt / name).replace(workdir / name)
+    _discard(workdir / "out")
+    (attempt / "out").replace(workdir / "out")
+    (attempt / "reports").replace(workdir / "reports")
     shutil.rmtree(attempt)
     return 0

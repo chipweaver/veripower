@@ -8,39 +8,36 @@ from pathlib import Path
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates"
 
 
+def implementation(workdir, top):
+    inputs = json.loads((workdir / "dispatch.json").read_text())["inputs"]
+    syn = workdir / inputs["netlist"] / "out"
+    candidates = [
+        p
+        for p in syn.glob("*_syn.v")
+        if p.is_file() and (not top or p.name == f"{top}_syn.v")
+    ]
+    if len(candidates) != 1:
+        raise ValueError(
+            f"expected one {top or '*'}_syn.v in {syn}, found {len(candidates)}"
+        )
+    return candidates[0]
+
+
 def run(workdir, top=None):
-    (Path(workdir) / "result.json").unlink(missing_ok=True)
     dest = Path(workdir).resolve()
-    inputs = json.loads((dest / "dispatch.json").read_text())["inputs"]
-    syn = Path(inputs["netlist"]) / "out"
-    if top is None:
-        candidates = list(syn.glob("*_syn.v"))
-        if len(candidates) != 1:
-            raise ValueError(
-                f"cannot infer --top: {len(candidates)} out/*_syn.v under {syn}"
-            )
-        top = candidates[0].name[: -len("_syn.v")]
-    netlist = syn / f"{top}_syn.v"
-    if not netlist.is_file():
-        raise ValueError(f"synthesis netlist missing: {netlist}")
-    mapping = {
-        "@TOP@": shlex.quote(top),
-        "@NETLIST@": shlex.quote(str(syn / f"{top}_syn.v")),
-        "@SDC@": shlex.quote(str(syn / f"{top}_syn.sdc")),
-        "@SDF@": shlex.quote(str(syn / f"{top}_syn.sdf")),
-    }
+    (dest / "result.json").unlink(missing_ok=True)
+    implementation(dest, top)
     for src in TEMPLATE_DIR.rglob("*"):
-        if not src.is_file() or "__pycache__" in src.parts:
-            continue
         target = dest / src.relative_to(TEMPLATE_DIR)
-        if target.exists():
-            continue  # Authored setup and repairs survive bootstrap.
+        if not src.is_file() or target.exists():
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        text = src.read_text()
-        for key, value in mapping.items():
-            text = text.replace(key, value)
-        target.write_text(text)
-        shutil.copymode(src, target)
+        if target.name == "env.sh":
+            target.write_text(
+                src.read_text() + f"export POWER_TOP={shlex.quote(top or '')}\n"
+            )
+        else:
+            shutil.copy2(src, target)
     (dest / "experiment").mkdir(exist_ok=True)
-    print(f"[power bootstrap] deployed {dest} with TOP={top}")
+    print(f"[power bootstrap] deployed missing setup in {dest}")
     return 0

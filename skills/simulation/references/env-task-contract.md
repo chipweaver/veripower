@@ -7,7 +7,7 @@ artifacts may already be in `{workdir}`; preserve unaffected work. Write only un
 When setup or generated structure needs updating:
 
 ```bash
-python3 <skill>/scripts/sim/__main__.py bootstrap --workdir {workdir} --plan <scaffold>
+python3 <skill>/scripts/sim/__main__.py bootstrap --workdir {workdir} --plan <plan-dir>
 ```
 
 Bootstrap regenerates boundary-derived declarations, top, package and file/test lists, while
@@ -34,7 +34,7 @@ Compile changed sources with `make simv`, run relevant smoke tests with `make sm
 materialization:
 
 ```bash
-python3 <skill>/scripts/sim/__main__.py check-materialization --workdir {workdir} --plan <scaffold>
+python3 <skill>/scripts/sim/__main__.py check-materialization --workdir {workdir} --plan <plan-dir>
 ```
 
 The presence check does not establish semantic adequacy. Report the actual compile/test results

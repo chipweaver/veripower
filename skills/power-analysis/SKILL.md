@@ -11,7 +11,7 @@ interval-average power; this does not establish instantaneous peak power or IR d
 
 Read `{workdir}/dispatch.json` for input locations. `intent`, `design` and `requirements` give the
 goals, design choices and budgets. `netlist/out/` contains the implementation and
-constraints; `tb_env` provides reusable verification sources, data, scripts and setup. Inspect what
+constraints; `tb_env` points to published simulation sources, data, scripts and setup. Inspect what
 you reuse, including any services behind a reference-model bridge. Write under `{workdir}`;
 shared inputs remain read-only.
 
@@ -24,13 +24,15 @@ Reuse artifacts whose implementation, conditions and scope still apply; a budget
 Describe the intended measurements and their results in `analysis.md`.
 List the experiment identifiers in `power-scenarios.json` using [its schema](references/power-scenarios.schema.json).
 
-For a new workdir, prepare editable setup (`<skill>` is this skill's directory):
+Install missing editable setup (`<skill>` is this skill's directory):
 
 ```bash
 python3 <skill>/scripts/power/__main__.py bootstrap --workdir {workdir} [--top <TOP>]
 ```
 
-Bootstrap resolves the netlist top and installs missing templates. It does not run tools
+Bootstrap resolves the netlist top and installs missing templates. With multiple netlists,
+pass `--top` on each bootstrap. It sets `POWER_TOP` only when creating `env.sh`;
+for an existing setup, set `POWER_TOP` there for execution. Bootstrap does not run tools
 or require simulation inputs for a calculation-only task. Existing authored files survive rework;
 check their settings against this round's inputs. Use the project's actual libraries and models.
 
@@ -54,9 +56,10 @@ cannot publish reports. Wait for processes to exit, fix local errors and retry t
 
 Author `experiment/compile.sh` and `experiment/run.sh`; both run from `{workdir}`. The compiler
 script supplies the netlist, matching simulation models and SDF annotation. Put disposable build
-intermediates in `work/`; keep inputs and reusable outputs outside it. Finalize publishes the other
-workdir contents except framework files and execution scratch under `.pending/`. Inspect annotation
-warnings for unmapped arcs or model mismatches. Choose suitable TB components; no UVM inheritance,
+intermediates in `work/`, which is not carried forward; keep inputs and reusable outputs outside it.
+Finalize publishes the other workdir contents except framework files, top-level `__pycache__/`
+and `.pending/`. Inspect annotation warnings for unmapped arcs or model mismatches.
+Choose suitable TB components; no UVM inheritance,
 agent or DUT instance hierarchy is prescribed.
 
 `run.sh <scenario-id> <absolute-saif-path> <absolute-status-path>` controls workload, initialization,
@@ -72,7 +75,8 @@ A zero simulator exit alone is not completion evidence.
 
 ## Calculate and interpret
 
-`env.sh` supplies calculation inputs. Set `LIB_DB` to the Tcl list of linked `.db` paths and
+Each execution supplies `TOP`, `NETLIST`, `SDC_FILE` and `SDF_FILE` from the dispatched implementation.
+In `env.sh`, set `LIB_DB` to the Tcl list of linked `.db` paths and
 `STRIP_PATH` to the captured DUT hierarchy using the SAIF separator. Adapt `scripts/ptpx.tcl` for
 needed macro, constraint or operating-condition setup. The calculator consumes the netlist, library,
 constraints and activity; SDF belongs to GLS. Review mapping, slew/load modeling and tool warnings

@@ -10,23 +10,25 @@ The task owner assesses source, reports and review evidence to reach the conclus
 or delegate focused work; use an independent reviewer for check adequacy.
 
 Read `{workdir}/dispatch.json` for the current inputs and work scope. `intent`, `requirements`,
-`plan`, `scaffold`, `check_hints`, `spec` and `rtl` provide original requirements, verification
+`plan`, `check_hints`, `spec` and `rtl` provide original requirements, verification
 strategy, boundary and implementation. Write under `{workdir}`; upstream artifacts are read-only.
+`<plan-dir>` is the `plan/` directory under `inputs.plan`. It contains the verification plan,
+scaffold, sequences and any supporting files referenced by the plan.
 Use the original algorithm/specification as the reference. Inspecting RTL to diagnose a failure
 must not turn the implementation into its own expected behavior.
-See [artifacts.md](references/artifacts.md) for report locations and which diagnostic files are published or retained per run.
+See [artifacts.md](references/artifacts.md) for the verification environment and reports.
 
 ## Build and check
 
-Continue from carried TB and results, changing what the current inputs or failures require.
+Use the TB, helpers and results in `{workdir}` where they apply to the current inputs.
 Use [env-task-contract.md](references/env-task-contract.md) for setup and materialization details,
 and [authoring-checks.md](references/authoring-checks.md) for check semantics. If delegating, supply
 the relevant input paths and work scope; collect the actual results before acting on them.
 
-Compile changed sources, run appropriate smoke checks and validate materialization. Missing test
-results or a failed tool command require investigation; neither identifies the repair owner by
-itself. Repair local faults and retry affected work. Return an upstream defect with evidence when
-it cannot be repaired within this task.
+Run appropriate smoke checks and validate materialization. Missing test results or a failed
+tool command require investigation; neither identifies the repair owner by itself. Repair local
+faults and retry affected work. Return an upstream defect with evidence when it cannot be
+repaired within this task.
 
 Have the TB reviewed using [check-review-task-contract.md](references/check-review-task-contract.md).
 Assess all findings by their evidence and acceptance impact, including those labeled non-blocking.
@@ -41,7 +43,8 @@ existing evidence; do not repeat unrelated tool work. Before closure, the case r
 must describe the tests and implementation being delivered, including any failed or unrun cases.
 
 `make simv`, `make smoke`/`make regress`, `make coverage` and `make summary` are independent:
-compile changed sources before running tests. Execution replaces the affected current evidence;
+before `make smoke` or `make regress`, run `make simv` if the executable is missing or sources
+changed. Execution replaces the affected current evidence;
 coverage can combine multiple tests and seeds from the current compilation. Recompilation
 replaces that executable and its coverage databases; reporting alone preserves them.
 
@@ -67,7 +70,7 @@ When the evidence supports acceptance, run the deterministic final checks:
 
 ```bash
 python3 <skill>/scripts/sim/__main__.py finalize --workdir {workdir} --phase final \
-  --plan <scaffold> --requirements <requirements>/requirements.json \
+  --plan <plan-dir> --requirements <requirements>/requirements.json \
   --check-review {workdir}/check-review.md [--fix-owner <rule>]
 ```
 

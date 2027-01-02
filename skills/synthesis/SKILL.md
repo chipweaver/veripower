@@ -12,7 +12,7 @@ implementation, conditions and scope still apply, and perform the work the remai
 
 Write under `{workdir}`; upstream inputs remain read-only. The framework carries previously
 published setup and products into this directory, without the old verdict. Keep useful analysis
-and comparison material in `evidence/`.
+and comparison material.
 
 ## Tools
 
@@ -22,7 +22,8 @@ and comparison material in `evidence/`.
 python3 <skill>/scripts/synthesis/__main__.py bootstrap --workdir {workdir}
 ```
 
-Bootstrap refreshes `scripts/rtl_load.tcl` and `constraints.sdc` from upstream inputs. It installs
+Bootstrap refreshes the top, source order and search paths in `scripts/rtl_load.tcl`
+and updates `constraints.sdc` from the specification. It installs
 missing `config.tcl`, `constraints.local.sdc` and driver scripts, preserving existing copies of these
 editable files. `manifest.module` supplies the top; `rtl-files.json` supplies source order and include
 paths. Adapt `scripts/dc_run.tcl` for the required calculation. The supplied script maps

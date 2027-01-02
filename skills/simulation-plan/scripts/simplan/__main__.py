@@ -25,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--plan",
         required=True,
         type=Path,
-        help="the simulation-plan workdir holding the sidecars",
+        help="the plan directory holding the sidecars",
     )
     command_parser.add_argument(
         "--spec",

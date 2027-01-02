@@ -1,8 +1,9 @@
 # Run and assess verification
 
 Read the assigned work scope, plan/testpoints, requirements, current TB and earlier results in
-`{workdir}`. Compile changed sources (`make simv`), run the required regression (`make regress`)
-and obtain the summary (`make summary`),
+`{workdir}`. Before running a new regression, compile (`make simv`) if the executable is
+missing or sources changed.
+Run the required regression (`make regress`) and obtain the summary (`make summary`),
 using existing valid evidence where the task permits. Wait for tools to finish and inspect failed
 or missing tests; do not infer a cause from a missing status alone.
 

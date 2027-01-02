@@ -102,7 +102,6 @@ def read_coverage_summary(workdir: Path, dut: str):
 def enumerate_artifacts(workdir: Path) -> list[dict]:
     workdir = Path(workdir)
     candidates = [
-        "evidence",
         "Makefile",
         "env.sh",
         "filelist.f",
@@ -116,7 +115,6 @@ def enumerate_artifacts(workdir: Path) -> list[dict]:
         "structural-coverage.json",
         "cov_merge",
         "case-results.json",
-        "case-results-summary.md",
     ]  # envelope.schema forbids listing result.json itself; excluded by construction
     return [{"path": p} for p in candidates if (workdir / p).exists()]
 
@@ -141,7 +139,11 @@ def finalize(
         print("[sim finalize] BLOCKED: empty --fail-reason", file=sys.stderr)
         return 2
 
-    def _write_result(*, status, task_specific, artifacts):
+    def _write_result(*, status, task_specific):
+        artifacts = enumerate_artifacts(workdir)
+        summary = workdir / "case-results-summary.md"
+        if "total_cases" in task_specific and summary.is_file():
+            artifacts.append({"path": summary.name})
         if status == "fail" and fix_owner:
             task_specific = {**task_specific, "fix_owner": fix_owner}
         result = {
@@ -162,12 +164,10 @@ def finalize(
 
     try:
         workdir = Path(workdir)
-        artifacts = enumerate_artifacts(workdir)
         if phase != "final" or fail_reason is not None:
             return _write_result(
                 status="fail",
                 task_specific={"fail_reason": fail_reason},
-                artifacts=artifacts,
             )
         ok, gate, failed_phase, failure_reason = final_gate(
             workdir, scaffold, requirements, check_review
@@ -177,9 +177,7 @@ def finalize(
             if failed_phase == "coverage":
                 task_specific["coverage_extractable"] = gate["coverage_extractable"]
                 task_specific["requirements"] = gate["requirements"]
-            return _write_result(
-                status="fail", task_specific=task_specific, artifacts=artifacts
-            )
+            return _write_result(status="fail", task_specific=task_specific)
         cases = read_case_counts(workdir)
         if cases["not_run"] or cases["failed"]:
             reasons = []
@@ -193,9 +191,7 @@ def finalize(
                 "failed": cases["failed"],
                 "fail_reason": "; ".join(reasons),
             }
-            return _write_result(
-                status="fail", task_specific=task_specific, artifacts=artifacts
-            )
+            return _write_result(status="fail", task_specific=task_specific)
         task_specific = {
             "total_cases": cases["total"],
             "passed": cases["passed"],
@@ -203,9 +199,7 @@ def finalize(
             "coverage_summary": read_coverage_summary(workdir, gate["scope"]),
             "requirements": gate["requirements"],
         }
-        return _write_result(
-            status="pass", task_specific=task_specific, artifacts=artifacts
-        )
+        return _write_result(status="pass", task_specific=task_specific)
     except (OSError, ValueError) as exc:
         print(f"[sim finalize] BLOCKED: {exc}", file=sys.stderr)
         return 2

@@ -93,7 +93,7 @@ def parse_instances(text: str) -> list[dict]:
 #   Branch  annotated source with `-N-` markers under each branch, then a wide
 #           `-1- -2- ... -N- Status` table; a `Not Covered` row's LAST non-'-' marker
 #           is the leaf that was never taken (the earlier ones are covered by other
-#           rows), so that marker's source line is the locus.
+#           rows). Report its decision line and, for case statements, the missing arm.
 #   Cond    ` LINE <n>` + ` EXPRESSION <text>` + a small `-1- Status` table.
 #   FSM     `<state-or-transition>  <line>  Covered|Not Covered` rows.
 MODULE_RE = re.compile(r"^Module : (\S+)")
@@ -126,16 +126,17 @@ def parse_uncovered(text: str) -> list[dict]:
     items: list[dict] = []
     module: str | None = None
     kind: str | None = None
-    marker_line: dict[str, int] = {}  # '-21-' -> source line no
-    src_text: dict[int, str] = {}  # line no -> source text
-    last_src: int | None = None
+    markers: dict[str, tuple[int, str]] = {}
+    last_src: tuple[int, str] | None = None
     header: list[str] = []  # ordered markers of the current status table
     cond_line: int | None = None
     cond_expr: str | None = None
 
     def _reset_section() -> None:
-        nonlocal marker_line, src_text, last_src, header, cond_line, cond_expr
-        marker_line, src_text, last_src, header = {}, {}, None, []
+        nonlocal last_src, cond_line, cond_expr
+        markers.clear()
+        header.clear()
+        last_src = None
         cond_line, cond_expr = None, None
 
     for raw in text.splitlines():
@@ -157,10 +158,10 @@ def parse_uncovered(text: str) -> list[dict]:
             continue
 
         if kind == "branch":
-            if toks and all(MARKER_RE.match(t) for t in toks):
+            if all(MARKER_RE.match(t) for t in toks):
                 if last_src is not None:
                     for t in toks:
-                        marker_line.setdefault(t, last_src)
+                        markers[t] = last_src
                 continue
             if toks[-1] == "Status" and any(MARKER_RE.match(t) for t in toks):
                 header = [t for t in toks if MARKER_RE.match(t)]
@@ -168,22 +169,27 @@ def parse_uncovered(text: str) -> list[dict]:
             if header:
                 status, vals = coverage_status(toks)
                 if status is not None and len(vals) == len(header):
-                    taken = [h for h, v in zip(header, vals) if v != "-"]
+                    taken = [(h, v) for h, v in zip(header, vals) if v != "-"]
                     if status == "Not Covered" and taken:
-                        ln = marker_line.get(taken[-1])
+                        marker, arm = taken[-1]
+                        ln, detail = markers.get(marker, (None, marker))
+                        if re.search(r"\bcase[xz]?\s*\(", detail):
+                            detail += f": {arm}"
                         items.append(
                             {
                                 "module": module,
                                 "kind": "branch",
                                 "line": ln,
-                                "detail": src_text.get(ln, taken[-1]),
+                                "detail": detail,
                             }
                         )
                     continue
             m = SRC_RE.match(raw)
             if m and not all(t in ("0", "1", "-") for t in toks[1:]):
-                last_src = int(m.group(1))
-                src_text[last_src] = m.group(2)
+                # URG restarts marker numbering for each source/table pair.
+                if header:
+                    _reset_section()
+                last_src = int(m.group(1)), m.group(2)
             continue
 
         if kind == "cond":

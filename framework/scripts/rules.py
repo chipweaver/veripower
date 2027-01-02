@@ -17,12 +17,11 @@ class Rule:
     params: tuple[str, ...] = ()
     # Diagnostic rule used when a failure names no repair owner.
     triage: str | None = None
-    carry: tuple[
-        str, ...
-    ] = ()  # self-products to copy into a fresh workdir (self-carry)
-    no_carry: tuple[
-        str, ...
-    ] = ()  # globs excluded from carry (per-round review records)
+    carry: bool = True
+    no_carry: tuple[str, ...] = ()
+
+
+SIM_BUILD = ("simv", "simv.daidir", "csrc")
 
 
 RULES: dict[str, Rule] = {
@@ -33,7 +32,6 @@ RULES: dict[str, Rule] = {
         workdir_root=("Design", "specification"),
         inputs={"intent": ("intent",)},
         proof="specification",
-        carry=("**",),
         no_carry=("spec-review/findings/*",),
     ),
     "simulation-plan": Rule(
@@ -51,7 +49,6 @@ RULES: dict[str, Rule] = {
             "top_io": ("Design/specification/top-io.json",),
         },
         proof="simulation-plan",
-        carry=("**",),
         no_carry=("plan-review/findings.md",),
     ),
     "rtl-design": Rule(
@@ -70,7 +67,6 @@ RULES: dict[str, Rule] = {
             "requirements": ("Design/specification/requirements.json",),
         },
         proof="rtl-design",
-        carry=("**",),
         no_carry=("semantic-review/*",),
     ),
     "lint-cdc": Rule(
@@ -90,7 +86,6 @@ RULES: dict[str, Rule] = {
             "requirements": ("Design/specification/requirements.json",),
         },
         proof="lint-cdc",
-        carry=("**",),
     ),
     "synthesis": Rule(
         name="synthesis",
@@ -110,7 +105,6 @@ RULES: dict[str, Rule] = {
         },
         proof="synthesis",
         requires=("lint-cdc",),
-        carry=("**",),
     ),
     "timing-analysis": Rule(
         name="timing-analysis",
@@ -124,7 +118,6 @@ RULES: dict[str, Rule] = {
             "requirements": ("Design/specification/requirements.json",),
         },
         proof="timing-analysis",
-        carry=("**",),
     ),
     "simulation": Rule(
         name="simulation",
@@ -136,11 +129,7 @@ RULES: dict[str, Rule] = {
             "rtl": ("Design/rtl-design/src", "Design/rtl-design/rtl-files.json"),
             # NOT constraint-annotations.json: simulation consumes only the file layout,
             # so binding it would let an annotation-only edit falsely invalidate.
-            "plan": ("Verification/simulation-plan/verification-plan.md",),
-            "scaffold": (
-                "Verification/simulation-plan/tb-scaffold.json",
-                "Verification/simulation-plan/sequences.json",
-            ),
+            "plan": ("Verification/simulation-plan/plan",),
             # The DUT boundary the TB is built against. Declared rather than copied into the
             # scaffold: a copy can disagree with it, and cannot be checked for totality.
             "spec": (
@@ -155,8 +144,7 @@ RULES: dict[str, Rule] = {
         # promoted products (sim/result.py enumerate_artifacts) — power-analysis consumes them
         proof="simulation",
         triage="simulation-triage",  # the one task with a deeper analyzer behind it
-        carry=("**",),
-        no_carry=("check-review.md",),
+        no_carry=("check-review.md", "case-results-summary.md"),
     ),
     "power-analysis": Rule(
         name="power-analysis",
@@ -177,7 +165,6 @@ RULES: dict[str, Rule] = {
             "requirements": ("Design/specification/requirements.json",),
         },
         proof="power-analysis",
-        carry=("**",),
     ),
     "simulation-triage": Rule(
         name="simulation-triage",
@@ -188,12 +175,13 @@ RULES: dict[str, Rule] = {
             "intent": ("intent",),
             "design": ("Design/specification/design.md",),
             "rtl": ("Design/rtl-design/src", "Design/rtl-design/rtl-files.json"),
-            "plan": ("Verification/simulation-plan/verification-plan.md",),
+            "plan": ("Verification/simulation-plan/plan",),
             # The simulation input orders regression work behind its active diagnosis.
             "sim": ("Verification/simulation/case-results-summary.md",),
             "requirements": ("Design/specification/requirements.json",),
         },
         proof=None,
+        carry=False,
         params=("sim_run",),
     ),
 }
@@ -211,6 +199,7 @@ FORWARD_PRIORITY: list[str] = [
 
 # The engineer-owned intent tree is an external input to every proof.
 PIPELINE_INPUTS: tuple[str, ...] = ("intent",)
+RUN_INTERNALS = ("runs", "dispatch.json", "result.json")
 
 # Specification requires this document inside the intent tree.
 INTENT_DOC: str = "intent/brainstorm.md"

@@ -21,11 +21,15 @@ Continue from the artifacts already in `{workdir}`. Use changed inputs (`scope`)
 mean a first delivery. Preserve unaffected content and identifiers; create missing artifacts as
 needed. A diagnosis supplies evidence to examine, not an automatic instruction to change acceptance.
 
+Deliver the functional plan under `{workdir}/plan/`. Include the files simulation needs
+alongside the plan and reference them by relative path. Keep review and exploratory work
+outside this directory.
+
 | Artifact | Purpose |
 |---|---|
-| `verification-plan.md` | Functional verification strategy and material decisions |
-| `tb-scaffold.json` | Functional agents, tests, testpoints, reference-model/scoreboard organization and skipped checks |
-| `sequences.json` | Functional sequences implemented by simulation |
+| `plan/verification-plan.md` | Functional verification strategy and material decisions |
+| `plan/tb-scaffold.json` | Functional agents, tests, testpoints, reference-model/scoreboard organization and skipped checks |
+| `plan/sequences.json` | Functional sequences implemented by simulation |
 
 The sidecar formats are [tb-scaffold.schema.json](references/tb-scaffold.schema.json),
 [sequences.schema.json](references/sequences.schema.json).
@@ -42,7 +46,7 @@ material scope decisions in the plan.
 `<skill>` is this skill's directory. Check the functional boundary and sidecars:
 
 ```bash
-python3 <skill>/scripts/simplan/__main__.py check-scaffold --plan {workdir} --spec <design>
+python3 <skill>/scripts/simplan/__main__.py check-scaffold --plan {workdir}/plan --spec <design>
 ```
 
 Repair local defects and recheck affected work. Have a reviewer assess the plan using

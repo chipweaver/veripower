@@ -5,7 +5,17 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from power.bootstrap import implementation
 from power.scenarios import load
+
+
+def complete(saif, status):
+    return (
+        saif.is_file()
+        and saif.stat().st_size > 0
+        and status.is_file()
+        and status.read_text().strip() == "PASS"
+    )
 
 
 def run(workdir, mode):
@@ -21,14 +31,29 @@ def run(workdir, mode):
         if mode in ("compile", "simulate"):
             for suffix in ("saif", "status"):
                 (workdir / "saif" / f"{scenario_id}.{suffix}").unlink(missing_ok=True)
-    if mode == "compile":
-        with (workdir / "gls-compile-log.txt").open("w") as output:
-            exit_code = subprocess.run(
-                ["bash", "experiment/compile.sh"],
+    netlist = implementation(workdir, os.environ.get("POWER_TOP"))
+    tool_environment = dict(
+        os.environ,
+        TOP=netlist.name.removesuffix("_syn.v"),
+        NETLIST=str(netlist),
+        SDC_FILE=str(netlist.with_suffix(".sdc")),
+        SDF_FILE=str(netlist.with_suffix(".sdf")),
+    )
+
+    def launch(command, log):
+        with log.open("w") as output:
+            return subprocess.run(
+                command,
                 cwd=workdir,
+                env=tool_environment,
                 stdout=output,
                 stderr=subprocess.STDOUT,
             ).returncode
+
+    if mode == "compile":
+        exit_code = launch(
+            ["bash", "experiment/compile.sh"], workdir / "gls-compile-log.txt"
+        )
         if exit_code:
             return exit_code
         return subprocess.run(
@@ -41,7 +66,6 @@ def run(workdir, mode):
         saif_path = workdir / "saif" / f"{scenario_id}.saif"
         status_path = saif_path.with_suffix(".status")
         reports = workdir / "reports_ptpx" / scenario_id
-        tool_environment = os.environ.copy()
         if mode == "simulate":
             saif_path.parent.mkdir(exist_ok=True)
             command = [
@@ -53,12 +77,7 @@ def run(workdir, mode):
             ]
             log = saif_path.with_suffix(".run.log")
         else:
-            if (
-                not saif_path.is_file()
-                or not saif_path.stat().st_size
-                or not status_path.is_file()
-                or status_path.read_text().strip() != "PASS"
-            ):
+            if not complete(saif_path, status_path):
                 print(
                     f"[power calculate] {scenario_id}: missing activity or successful experiment completion",
                     flush=True,
@@ -75,22 +94,9 @@ def run(workdir, mode):
             command = ["pt_shell", "-f", "scripts/ptpx.tcl"]
             log = pending / "ptpx.log"
         print(f"[power {mode}] {scenario_id}: {log}", flush=True)
-        with log.open("w") as output:
-            exit_code = subprocess.run(
-                command,
-                cwd=workdir,
-                env=tool_environment,
-                stdout=output,
-                stderr=subprocess.STDOUT,
-            ).returncode
+        exit_code = launch(command, log)
         if mode == "simulate":
-            complete = (
-                saif_path.is_file()
-                and saif_path.stat().st_size > 0
-                and status_path.is_file()
-                and status_path.read_text().strip() == "PASS"
-            )
-            if exit_code or not complete:
+            if exit_code or not complete(saif_path, status_path):
                 status_path.write_text("FAIL\n")
                 failed_scenarios.append(scenario_id)
         elif (

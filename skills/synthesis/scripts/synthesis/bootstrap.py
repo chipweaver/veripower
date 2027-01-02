@@ -10,13 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-# This file: skills/synthesis/scripts/synthesis/bootstrap.py
-#   parents[2] = skills/synthesis   (-> templates/, ships with the skill)
-# The kernel hands this verb an ABSOLUTE workdir, so nothing here depends on where it
-# was launched from. A relative --workdir is still resolved against the CWD, for a
-# human running the verb by hand from inside the module.
-SCRIPT_PATH = Path(__file__).resolve()
-TEMPLATE_DIR = SCRIPT_PATH.parents[2] / "templates"
+TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates"
 
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -38,42 +32,27 @@ def top_from_manifest(manifest_dir: Path) -> str | None:
     return top if isinstance(top, str) and IDENT_RE.match(top) else None
 
 
-def load_rtl_files(rtl_dir: Path) -> dict | None:
-    """rtl-files.json from the injected rtl-design task root.
-
-    Not validated here: rtl-design schema-validates it when it writes it, and a task does
-    not reach into another skill's references/ (skills stay decoupled).
-    """
-    try:
-        return json.loads((rtl_dir / "rtl-files.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-
-
 def quote_tcl_word(value: str) -> str:
     """Quote one literal Tcl argument, including substitution characters."""
     return json.dumps(value, ensure_ascii=False).replace("$", "\\$").replace("[", "\\[")
 
 
-def render_rtl_load_tcl(rtl_dir: Path) -> str | None:
+def render_rtl_load_tcl(rtl_dir: Path, top: str) -> str | None:
     """Render RTL in the integrated compilation order."""
-    rtl_files = load_rtl_files(rtl_dir)
-    if rtl_files is None:
-        report_error(f"missing or unreadable {rtl_dir / 'rtl-files.json'}")
-        report_error(
-            "  rtl-design writes it from its children's reports; re-run that task."
-        )
+    try:
+        rtl_files = json.loads((rtl_dir / "rtl-files.json").read_text())
+    except (OSError, ValueError) as exc:
+        report_error(f"missing or unreadable rtl-files.json: {exc}")
         return None
     rtl_entries = rtl_files["files"]
     incdirs = [f"{rtl_dir}/{d}" for d in rtl_files.get("incdirs", [])]
     if not rtl_entries:
         report_error(f"{rtl_dir / 'rtl-files.json'} lists no RTL files")
-        report_error(
-            "  rtl-design writes it from its children's reports; re-run that task."
-        )
         return None
     body = [
         "# Generated from rtl-files.json; bootstrap replaces this file.",
+        f"set TOP {quote_tcl_word(top)}",
+        f"set_app_var search_path [linsert [get_app_var search_path] 1 {quote_tcl_word(str(rtl_dir))}]",
         "# analyze returns 0 on failure without raising a Tcl error.",
         "proc analyze_source {f} {",
         "    if {![analyze -format sverilog -define SYNTHESIS [list $f]]} {",
@@ -115,13 +94,7 @@ def run(workdir, top: str | None = None) -> int:
         report_error(f"missing template directory: {TEMPLATE_DIR}")
         return 1
 
-    # The design tree is the CWD (kernel.py + task-subagent contract). Resolve a
-    # relative workdir against it + drop trailing slash.
-    tree_root = Path.cwd()
-    dest = Path(workdir)
-    if not dest.is_absolute():
-        dest = tree_root / dest
-    dest = Path(str(dest).rstrip("/"))  # consistent path resolution
+    dest = Path(workdir).resolve()
 
     inputs = json.loads((dest / "dispatch.json").read_text(encoding="utf-8"))["inputs"]
     rtl_dir = Path(inputs["rtl"])
@@ -133,7 +106,6 @@ def run(workdir, top: str | None = None) -> int:
         report_error("  Design/specification/manifest.json must carry a 'module' name.")
         return 1
 
-    dest.mkdir(parents=True, exist_ok=True)
     # Validate source inputs before preparing the tool files.
     user_sdc = Path(inputs["sdc"]) / "constraints" / f"{top}.sdc"
     if not user_sdc.is_file():
@@ -144,7 +116,7 @@ def run(workdir, top: str | None = None) -> int:
         )
         return 1
 
-    rtl_load_tcl = render_rtl_load_tcl(rtl_dir)
+    rtl_load_tcl = render_rtl_load_tcl(rtl_dir, top)
     if rtl_load_tcl is None:
         return 1
 
@@ -152,10 +124,7 @@ def run(workdir, top: str | None = None) -> int:
         target = dest / source.relative_to(TEMPLATE_DIR)
         if source.is_file() and not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                source.read_text().replace("MY_RTL_DIR", quote_tcl_word(str(rtl_dir)))
-            )
-            shutil.copymode(source, target)
+            shutil.copy2(source, target)
 
     deploy_sdc(dest, user_sdc)
 
@@ -164,7 +133,6 @@ def run(workdir, top: str | None = None) -> int:
     config = dest / "config.tcl"
     if not config.exists():
         settings = {
-            "TOP": top,
             "LIB_DB": os.environ.get("LIB_DB"),
             "WIRE_LOAD_MODEL": os.environ.get("WIRE_LOAD_MODEL"),
         }

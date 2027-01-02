@@ -5,13 +5,12 @@
 #   dc_shell -f scripts/dc_run.tcl | tee run.log
 #
 # Calculation settings (provided by config.tcl):
-#   TOP     Top module name.
 #   LIB_DB  Standard-cell library .db path.
 # ==============================================================================
 
 # --- Calculation settings ---
 source [file join [pwd] config.tcl]
-foreach setting_name {TOP LIB_DB WIRE_LOAD_MODEL} {
+foreach setting_name {LIB_DB WIRE_LOAD_MODEL} {
     if {![info exists $setting_name] || [set $setting_name] eq ""} {
         puts stderr "ERROR: setting $setting_name not set in config.tcl"
         exit 1
@@ -22,7 +21,6 @@ if {![file isfile $LIB_DB]} {
     exit 1
 }
 
-set top    $TOP
 set lib_db $LIB_DB
 set wlm    $WIRE_LOAD_MODEL
 
@@ -31,7 +29,6 @@ set results_dir [file join [pwd] out]
 file mkdir $reports_dir
 file mkdir $results_dir
 
-puts "INFO: top         = $top"
 puts "INFO: lib_db      = $lib_db"
 puts "INFO: wire_load   = $wlm"
 puts "INFO: reports_dir = $reports_dir"
@@ -40,7 +37,7 @@ puts "INFO: results_dir = $results_dir"
 # --- Library configuration ---
 set_app_var target_library [list $lib_db]
 set_app_var link_library   [list "*" $lib_db]
-set_app_var search_path    [concat [list "." MY_RTL_DIR [file dirname $lib_db]] \
+set_app_var search_path    [concat [list "." [file dirname $lib_db]] \
                                    [get_app_var search_path]]
 
 # --- RTL ingest (analyze + elaborate) ---
@@ -49,6 +46,8 @@ set_app_var search_path    [concat [list "." MY_RTL_DIR [file dirname $lib_db]] 
 # order; include directories are emitted onto search_path inside rtl_load.tcl.
 define_design_lib WORK -path ./work
 source [file join [file dirname [info script]] rtl_load.tcl]
+set top $TOP
+puts "INFO: top         = $top"
 
 # elaborate/link return 0 on failure; unresolved references can appear only as warnings.
 if {![elaborate $top]} {

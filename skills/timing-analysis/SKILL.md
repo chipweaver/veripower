@@ -13,18 +13,19 @@ conditions and analysis scope still apply. The implementation input is the compl
 
 Write under `{workdir}`; upstream inputs remain read-only. The framework carries previously
 published setup and products into this directory, without the old verdict. Keep useful analysis
-and comparison material in `evidence/`.
+and comparison material.
 
 ## Tools
 
-`<skill>` is this skill's directory. Prepare missing editable setup when needed:
+`<skill>` is this skill's directory. Prepare the current implementation for analysis:
 
 ```bash
 python3 <skill>/scripts/timing/__main__.py bootstrap --workdir {workdir}
 ```
 
-Bootstrap locates the netlist and matching SDC, installs missing `run_sta.tcl` and `config.tcl`, and
-preserves authored files. Set the actual cell library as `LIB_DB` in `config.tcl` and inspect the calculation
+Bootstrap binds the current netlist and matching SDC in `implementation.tcl`,
+installs missing `run_sta.tcl` and `config.tcl`, and preserves authored files.
+Set the actual cell library as `LIB_DB` in `config.tcl` and inspect the calculation
 settings. Run the required analysis:
 
 ```bash

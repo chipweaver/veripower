@@ -147,6 +147,7 @@ def enumerate_artifacts(workdir: Path) -> list:
         "result.json.tmp",
         "dispatch.json",
         "runs",
+        "__pycache__",
         ".pending",
     }
     return [

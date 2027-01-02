@@ -29,5 +29,5 @@ clean:  ## Remove intermediate artifacts and reports
 	@bash -c 'source ./env.sh && \
 		rm -rf out work cov_test "$$RUN_LOG_DIR" && \
 		rm -f result.json regression-log.txt case-results.json case-results-summary.md && \
-		rm -rf "$$SIMV" "$$SIMV.daidir" csrc ucli.key vc_hdrs.h novas.* verdi* vdCovLog *.vdb *.log urgReport both* cov_merge && \
+		rm -rf simv simv.daidir csrc ucli.key vc_hdrs.h novas.* verdi* vdCovLog *.vdb *.log urgReport both* cov_merge && \
 		rm -f structural-coverage.json'

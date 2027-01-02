@@ -7,19 +7,12 @@ TASK = "simulation-plan"
 
 
 def enumerate_artifacts(workdir) -> list:
-    """Fixed simulation-plan artifact set, present-only. Never lists result.json (self) —
-    the envelope schema forbids it. The review leaves as one tree, whatever the reviewer
-    called the files in it, so its recorded fingerprint covers the delivered set.
-    Present-only keeps a seeded rework workdir carrying the full prior product set, so a
-    promoted fail cannot GC canonical down to a hollow view."""
-    workdir = Path(workdir)
-    fixed = [
-        "verification-plan.md",
-        "tb-scaffold.json",
-        "sequences.json",
+    """Simulation consumes the plan tree, not the review of that plan."""
+    return [
+        {"path": name}
+        for name in ("plan", "plan-review")
+        if (Path(workdir) / name).is_dir()
     ]
-    reviews = ["plan-review"] if (workdir / "plan-review").is_dir() else []
-    return [{"path": p} for p in fixed + reviews if (workdir / p).exists()]
 
 
 def finalize(workdir, spec_workdir, *, fail_reason=None, fix_owner=None) -> int:
@@ -62,7 +55,7 @@ def finalize(workdir, spec_workdir, *, fail_reason=None, fix_owner=None) -> int:
             )
         from simplan.scaffold import verdict
 
-        errors = verdict(workdir, spec_workdir)
+        errors = verdict(workdir / "plan", spec_workdir)
         if errors:
             listed = "; ".join(errors)
             raise ValueError(

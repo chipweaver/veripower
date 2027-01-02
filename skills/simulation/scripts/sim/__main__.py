@@ -27,7 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--plan",
         type=Path,
         default=None,
-        help="the simulation-plan workdir (renders the UVM scaffold when given)",
+        help="the plan directory (renders the UVM scaffold when given)",
     )
 
     command_parser = subcommands.add_parser(
@@ -52,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--plan",
         type=Path,
         default=None,
-        help="the simulation-plan workdir (required for --phase final)",
+        help="the plan directory (required for --phase final)",
     )
     command_parser.add_argument(
         "--requirements",

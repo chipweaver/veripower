@@ -23,7 +23,7 @@ reference schemas. Integrate sources into one global compilation order in `rtl-f
 the required include search paths. Keep implementation annotations grouped by their owner.
 Compile the complete file set before closure.
 
-Have an independent reviewer assess the delivered RTL using
+Ask an independent reviewer to write findings under `{workdir}/semantic-review/` using
 [rtl-review-task-contract.md](references/rtl-review-task-contract.md). Read the findings and their
 supporting evidence. Resolve disagreements against the requirement, implementation and measurements;
 request focused reassessment when evidence changes and retain the reviewer's findings.
